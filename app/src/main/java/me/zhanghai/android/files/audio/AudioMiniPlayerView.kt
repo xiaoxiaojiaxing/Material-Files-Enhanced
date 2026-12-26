@@ -106,17 +106,18 @@ class AudioMiniPlayerView @JvmOverloads constructor(
             ?: metadata.title
             ?: uri?.lastPathSegment
             ?: context.getString(R.string.audio_player_title)
-        binding.artist.text = listOfNotNull(
+        // 紧凑控件只显示曲名；艺术家/专辑并入无障碍描述
+        val artist = listOfNotNull(
             tag?.artist ?: metadata.artist?.toString()?.takeIf { it.isNotBlank() },
             tag?.album ?: metadata.albumTitle?.toString()?.takeIf { it.isNotBlank() }
-        ).distinct().joinToString(" · ").ifEmpty {
-            context.getString(R.string.audio_player_unknown_artist)
-        }
+        ).distinct().joinToString(" · ")
+        binding.card.contentDescription =
+            if (artist.isEmpty()) binding.title.text
+            else "${binding.title.text} · $artist"
         binding.playPause.setImageResource(
             if (player.isPlaying) R.drawable.player_icon_pause_24dp
             else R.drawable.player_icon_play_24dp
         )
-        // 跑马灯需要 selected 才会滚动
         binding.title.isSelected = true
         if (uri != null && tag == null) {
             AudioTagLoader.loadAsync(context, uri) {

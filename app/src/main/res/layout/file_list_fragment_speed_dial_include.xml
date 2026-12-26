@@ -33,5 +33,15 @@
             app:sdMainFabAnimationRotateAngle="135"
             app:sdMainFabClosedSrc="@drawable/add_icon_white_24dp"
             app:sdOverlayLayout="@id/speedDialOverlayLayout" />
+
+        <!-- 缩小的正在播放控件容器：右下角，与加号 FAB 底对齐、左侧留出 FAB 宽度 -->
+        <FrameLayout
+            android:id="@+id/miniPlayerContainer"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end|bottom"
+            android:layout_marginEnd="64dp"
+            android:layout_marginBottom="4dp"
+            android:elevation="6dp" />
     </FrameLayout>
 </merge>
