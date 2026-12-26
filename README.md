@@ -14,7 +14,7 @@ This enhanced fork adds three major capabilities:
 
 1. **Redirect-aware network storage**: when a configured hostname redirects to another address, the app resolves the redirect and connects to the effective host instead of failing.
 2. **Built-in OpenList storage**: the [OpenList](https://github.com/OpenListTeam/OpenList) core is embedded in the app, so supported storage drivers can be added directly and browsed like local directories.
-3. **Native audio playback**: select audio files in local, WebDAV, FTP, SFTP, SMB or OpenList directories to play them with a same-folder queue, background playback, system media controls and notifications. Playback streams through the host file provider instead of copying entire remote files first.
+3. **Native audio playback (Gramophone-class experience)**: select audio files in local, WebDAV, FTP, SFTP, SMB or OpenList directories to play them with a same-folder queue. A **mini now-playing bar** stays at the bottom of the file list (cover / title / play-pause / next; tap to expand). The full player integrates the Gramophone feature set: embedded cover art and tag metadata, queue management (jump, long-press remove, clear), favorites, playback speed (0.5×–2×), sleep timer, shuffle/repeat, ±15 s seek and background playback with system media controls. Playback streams through the host file provider instead of copying entire remote files first.
 
 ## Main features
 
@@ -30,7 +30,7 @@ This enhanced fork adds three major capabilities:
   - WebDAV: follows HTTP 301/302/303/307/308 redirects, including HTTPS → HTTP; preserves WebDAV methods, request bodies and query strings; discovers the real WebDAV endpoint when a front end strips the original path prefix; keeps MOVE/COPY `Destination` consistent with the effective host.
   - FTP, SFTP and SMB: probes `https://<host>/` and `http://<host>/`, follows redirects, and uses the resolved host for the protocol connection. Re-checks on every new connection so changed redirect targets are picked up.
 - **Credentials**: configured credentials are reused for the effective host, with cross-origin headers cleared before re-authentication.
-- **Built-in audio playback**: play audio files or same-folder queues directly; a Media3 playback service provides background and system media controls while the existing NIO2 storage/FileProvider streams local and remote files.
+- **Built-in audio playback (Gramophone features integrated)**: tap-to-play with same-folder queues, a persistent **mini now-playing bar**, and a full player with cover art, live tag metadata, queue management, favorites, speed control, sleep timer, shuffle and repeat. A Media3 playback service provides background and system media controls while the existing NIO2 storage/FileProvider streams local and remote files.
 - **Solid foundation**: Java NIO2 file API, LiveData/ViewModel, and Linux syscalls rather than parsing `ls` output.
 
 ## Installation

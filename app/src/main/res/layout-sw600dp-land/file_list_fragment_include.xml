@@ -21,21 +21,35 @@
 
             <include layout="@layout/file_list_fragment_app_bar_include" />
 
-            <me.zhanghai.android.files.ui.PersistentDrawerLayout
-                android:id="@+id/persistentDrawerLayout"
+            <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1">
 
-                <me.zhanghai.android.files.ui.NavigationFrameLayout
-                    android:id="@+id/navigationFragment"
-                    android:layout_width="wrap_content"
-                    android:layout_height="match_parent"
-                    android:layout_gravity="start"
-                    android:background="?colorSurface" />
+                <me.zhanghai.android.files.ui.PersistentDrawerLayout
+                    android:id="@+id/persistentDrawerLayout"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent">
 
-                <include layout="@layout/file_list_fragment_content_include" />
-            </me.zhanghai.android.files.ui.PersistentDrawerLayout>
+                    <me.zhanghai.android.files.ui.NavigationFrameLayout
+                        android:id="@+id/navigationFragment"
+                        android:layout_width="wrap_content"
+                        android:layout_height="match_parent"
+                        android:layout_gravity="start"
+                        android:background="?colorSurface" />
+
+                    <include layout="@layout/file_list_fragment_content_include" />
+                </me.zhanghai.android.files.ui.PersistentDrawerLayout>
+
+                <!-- 缩小的正在播放控件条容器：由 FileListFragment 装入 AudioMiniPlayerView -->
+                <FrameLayout
+                    android:id="@+id/miniPlayerContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="bottom"
+                    android:layout_marginBottom="72dp"
+                    android:elevation="4dp" />
+            </FrameLayout>
         </LinearLayout>
 
         <include layout="@layout/file_list_fragment_bottom_bar_include" />

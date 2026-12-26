@@ -7,8 +7,11 @@ package me.zhanghai.android.files.audio
 
 import android.app.PendingIntent
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -26,13 +29,21 @@ import com.google.common.util.concurrent.Futures
  * The service keeps the [ExoPlayer] instance (and therefore the queue) alive across
  * activity navigation and app switching; [MediaSessionService] derives the media
  * notification and system media controls from the session automatically.
+ *
+ * Also owns the sleep timer so it survives activity teardown.
  */
 class AudioPlaybackService : MediaSessionService() {
     private var player: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
+    private val sleepHandler = Handler(Looper.getMainLooper())
+    private val sleepRunnable = Runnable {
+        player?.pause()
+        AudioPrefs.setSleepDeadline(this, 0L)
+    }
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
@@ -47,6 +58,15 @@ class AudioPlaybackService : MediaSessionService() {
             .build()
         player = exoPlayer
         exoPlayer.addListener(PlayerEventListener())
+        // Restore user speed preference on the shared player.
+        exoPlayer.setPlaybackSpeed(AudioPrefs.getSpeed(this))
+        // Re-arm a sleep timer that was set before process death.
+        val deadline = AudioPrefs.getSleepDeadline(this)
+        if (deadline > System.currentTimeMillis()) {
+            scheduleSleepAt(deadline)
+        } else if (deadline != 0L) {
+            AudioPrefs.setSleepDeadline(this, 0L)
+        }
         val sessionActivity = PendingIntent.getActivity(
             this,
             0,
@@ -58,6 +78,11 @@ class AudioPlaybackService : MediaSessionService() {
             .setCallback(PlaybackCallback())
             .setSessionActivity(sessionActivity)
             .build()
+    }
+
+    private fun scheduleSleepAt(deadline: Long) {
+        sleepHandler.removeCallbacks(sleepRunnable)
+        sleepHandler.postDelayed(sleepRunnable, (deadline - System.currentTimeMillis()).coerceAtLeast(0))
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
@@ -73,6 +98,10 @@ class AudioPlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        sleepHandler.removeCallbacks(sleepRunnable)
+        if (instance === this) {
+            instance = null
+        }
         player?.release()
         mediaSession?.release()
         mediaSession = null
@@ -120,6 +149,8 @@ class AudioPlaybackService : MediaSessionService() {
     }
 
     companion object {
+        private var instance: AudioPlaybackService? = null
+
         fun mediaItem(uri: Uri, title: String, subtitle: String? = null): MediaItem =
             MediaItem.Builder()
                 .setMediaId("mf_audio:${uri}")
@@ -135,5 +166,28 @@ class AudioPlaybackService : MediaSessionService() {
                         .build()
                 )
                 .build()
+
+        /**
+         * Sets the sleep timer. [minutes] null cancels. Survives activity teardown
+         * because the handler lives in the service; the deadline is also persisted.
+         */
+        fun setSleepTimerMinutes(context: Context, minutes: Int?) {
+            val deadline = if (minutes == null) 0L else System.currentTimeMillis() + minutes * 60_000L
+            AudioPrefs.setSleepDeadline(context, deadline)
+            val service = instance
+            if (service != null) {
+                if (deadline == 0L) {
+                    service.sleepHandler.removeCallbacks(service.sleepRunnable)
+                } else {
+                    service.scheduleSleepAt(deadline)
+                }
+            }
+        }
+
+        /** Remaining sleep-timer milliseconds, 0 when inactive. */
+        fun sleepTimerRemainingMs(context: Context): Long {
+            val deadline = AudioPrefs.getSleepDeadline(context)
+            return (deadline - System.currentTimeMillis()).coerceAtLeast(0L)
+        }
     }
 }

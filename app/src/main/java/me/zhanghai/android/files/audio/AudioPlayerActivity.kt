@@ -13,6 +13,8 @@ import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.SeekBar
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.media3.common.MediaItem
 import me.zhanghai.android.files.app.AppActivity
 import androidx.media3.common.PlaybackException
@@ -31,6 +33,9 @@ import java.util.concurrent.Executors
 /**
  * Native "now playing" screen. [AudioPlaybackService] owns the queue and background
  * playback; this activity is only a controller attached through [MediaController].
+ *
+ * Integrates the Gramophone (留声机) player feature set: favorites, playback speed,
+ * sleep timer and queue management on top of the core transport controls.
  */
 class AudioPlayerActivity : AppActivity() {
     private lateinit var binding: AudioPlayerActivityBinding
@@ -48,7 +53,9 @@ class AudioPlayerActivity : AppActivity() {
                     Player.EVENT_MEDIA_ITEM_TRANSITION,
                     Player.EVENT_MEDIA_METADATA_CHANGED,
                     Player.EVENT_TIMELINE_CHANGED,
-                    Player.EVENT_PLAYBACK_STATE_CHANGED
+                    Player.EVENT_PLAYBACK_STATE_CHANGED,
+                    Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
+                    Player.EVENT_REPEAT_MODE_CHANGED
                 )
             ) {
                 queueAdapter.notifyDataSetChanged()
@@ -56,8 +63,6 @@ class AudioPlayerActivity : AppActivity() {
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            // The service already advances past broken items; surface a lightweight
-            // message so the user knows why playback jumped.
             binding.title.text = getString(R.string.audio_player_playback_error)
         }
     }
@@ -65,6 +70,7 @@ class AudioPlayerActivity : AppActivity() {
     private val progressUpdater = object : Runnable {
         override fun run() {
             updateProgress()
+            updateSleepLabel()
             if (!isFinishing && !isDestroyed) {
                 binding.root.postDelayed(this, PROGRESS_UPDATE_INTERVAL_MS)
             }
@@ -89,6 +95,10 @@ class AudioPlayerActivity : AppActivity() {
             updatePlayer()
         }
         binding.repeat.setOnClickListener { cycleRepeatMode() }
+        binding.favorite.setOnClickListener { toggleFavorite() }
+        binding.speed.setOnClickListener { showSpeedDialog() }
+        binding.sleepTimer.setOnClickListener { showSleepTimerDialog() }
+        binding.clearQueue.setOnClickListener { confirmClearQueue() }
         binding.seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onStartTrackingTouch(seekBar: SeekBar) {
                 isUserSeeking = true
@@ -105,12 +115,18 @@ class AudioPlayerActivity : AppActivity() {
                 }
             }
         })
+        // 默认速度（倍速在服务侧生效，这里同步显示）
+        binding.speedLabel.text = getString(
+            R.string.audio_player_speed_format, AudioPrefs.getSpeed(this)
+        )
         val token = SessionToken(this, ComponentName(this, AudioPlaybackService::class.java))
         controllerFuture = MediaController.Builder(this, token).buildAsync().also { future ->
             future.addListener({
                 runCatching { future.get() }.onSuccess { mediaController ->
                     controller = mediaController
                     mediaController.addListener(controllerListener)
+                    // Restored speed applies to the shared player.
+                    mediaController.setPlaybackSpeed(AudioPrefs.getSpeed(this))
                     updatePlayer()
                     queueAdapter.notifyDataSetChanged()
                 }
@@ -138,6 +154,89 @@ class AudioPlayerActivity : AppActivity() {
         updatePlayer()
     }
 
+    private fun currentUri() =
+        controller?.currentMediaItem?.let { it.localConfiguration?.uri ?: it.requestMetadata.mediaUri }
+
+    private fun toggleFavorite() {
+        val uri = currentUri() ?: return
+        val nowFavorite = AudioPrefs.toggleFavorite(this, uri)
+        Toast.makeText(
+            this,
+            getString(
+                if (nowFavorite) R.string.audio_player_favorite
+                else R.string.audio_player_unfavorite
+            ),
+            Toast.LENGTH_SHORT
+        ).show()
+        updatePlayer()
+    }
+
+    private fun showSpeedDialog() {
+        val speeds = floatArrayOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
+        val labels = speeds.map { getString(R.string.audio_player_speed_format, it) }.toTypedArray()
+        val current = controller?.playbackParameters?.speed ?: AudioPrefs.getSpeed(this)
+        val checked = speeds.indexOfFirst { kotlin.math.abs(it - current) < 0.01f }
+            .coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.audio_player_speed)
+            .setSingleChoiceItems(labels, checked) { dialog, which ->
+                val speed = speeds[which]
+                controller?.setPlaybackSpeed(speed)
+                AudioPrefs.setSpeed(this, speed)
+                binding.speedLabel.text = getString(R.string.audio_player_speed_format, speed)
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun showSleepTimerDialog() {
+        val minutes = intArrayOf(15, 30, 45, 60, 90)
+        val labels = minutes.map { getString(R.string.audio_player_sleep_timer_minutes, it) }
+            .toMutableList()
+        labels.add(0, getString(R.string.audio_player_sleep_timer_off))
+        AlertDialog.Builder(this)
+            .setTitle(R.string.audio_player_sleep_timer)
+            .setItems(labels.toTypedArray()) { _, which ->
+                if (which == 0) {
+                    AudioPlaybackService.setSleepTimerMinutes(this, null)
+                    Toast.makeText(this, R.string.audio_player_sleep_timer_cancel, Toast.LENGTH_SHORT)
+                        .show()
+                } else {
+                    val mins = minutes[which - 1]
+                    AudioPlaybackService.setSleepTimerMinutes(this, mins)
+                    Toast.makeText(
+                        this,
+                        getString(
+                            R.string.audio_player_sleep_timer_set,
+                            getString(R.string.audio_player_sleep_timer_minutes, mins)
+                        ),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                updateSleepLabel()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun confirmClearQueue() {
+        if (controller?.mediaItemCount == 0) return
+        AlertDialog.Builder(this)
+            .setTitle(R.string.audio_player_clear_queue)
+            .setMessage(R.string.audio_player_clear_queue_confirm)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                controller?.let {
+                    it.stop()
+                    it.clearMediaItems()
+                }
+                queueAdapter.notifyDataSetChanged()
+                updatePlayer()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
     private fun updatePlayer() {
         val current = controller ?: return
         val metadata = current.mediaMetadata
@@ -153,6 +252,7 @@ class AudioPlayerActivity : AppActivity() {
             ?: metadata.title
             ?: uri?.lastPathSegment
             ?: getString(R.string.audio_player_title)
+        binding.title.isSelected = true
         binding.artist.text = listOfNotNull(
             metadata.artist?.toString()?.takeIf { it.isNotBlank() },
             tag?.artist,
@@ -178,8 +278,31 @@ class AudioPlayerActivity : AppActivity() {
                 binding.repeat.alpha = 0.4f
             }
         }
+        val favorite = uri != null && AudioPrefs.isFavorite(this, uri)
+        binding.favorite.setImageResource(
+            if (favorite) R.drawable.player_icon_favorite_24dp
+            else R.drawable.player_icon_favorite_border_24dp
+        )
+        binding.favorite.alpha = if (favorite) 1f else 0.6f
+        val speed = current.playbackParameters.speed
+        binding.speedLabel.text = getString(R.string.audio_player_speed_format, speed)
+        binding.speed.alpha = if (speed == 1f) 0.6f else 1f
         updateProgress()
+        updateSleepLabel()
         loadCover(current.currentMediaItem)
+    }
+
+    private fun updateSleepLabel() {
+        val remaining = AudioPlaybackService.sleepTimerRemainingMs(this)
+        binding.sleepTimer.alpha = if (remaining > 0) 1f else 0.6f
+        binding.sleepLabel.text = if (remaining > 0) {
+            val totalSeconds = (remaining / 1000).coerceAtLeast(0)
+            String.format(
+                java.util.Locale.ROOT, "%d:%02d", totalSeconds / 60, totalSeconds % 60
+            )
+        } else {
+            ""
+        }
     }
 
     private fun updateProgress() {
@@ -196,7 +319,18 @@ class AudioPlayerActivity : AppActivity() {
 
     /** Best-effort embedded cover art; never blocks the UI thread. */
     private fun loadCover(item: MediaItem?) {
-        val uri = item?.localConfiguration?.uri ?: item?.requestMetadata?.mediaUri ?: return
+        val uri = item?.localConfiguration?.uri ?: item?.requestMetadata?.mediaUri
+        if (uri == null) {
+            binding.cover.setImageResource(R.drawable.player_icon_album_48dp)
+            return
+        }
+        AudioTagLoader.getCover(uri)?.let { cached ->
+            if (!cached.isRecycled) {
+                binding.cover.setImageBitmap(cached)
+                binding.cover.scaleType = ImageView.ScaleType.CENTER_CROP
+                return
+            }
+        }
         val token = ++coverLoadToken
         binding.cover.setImageResource(R.drawable.player_icon_album_48dp)
         COVER_EXECUTOR.execute {
@@ -209,8 +343,11 @@ class AudioPlayerActivity : AppActivity() {
                 }
             }.getOrNull()
             runCatching { retriever?.release() }
+            if (bitmap != null) {
+                AudioTagLoader.putCover(uri, bitmap)
+            }
             binding.root.post {
-                if (token == coverLoadToken && bitmap != null && !isDestroyed) {
+                if (token == coverLoadToken && bitmap != null && !bitmap.isRecycled && !isDestroyed) {
                     binding.cover.setImageBitmap(bitmap)
                     binding.cover.scaleType = ImageView.ScaleType.CENTER_CROP
                 }
@@ -295,6 +432,18 @@ class AudioPlayerActivity : AppActivity() {
                 controller?.let {
                     it.seekToDefaultPosition(position)
                     it.play()
+                }
+            }
+            // 长按移除该曲目（留声机队列管理）
+            holder.binding.root.setOnLongClickListener {
+                val index = holder.bindingAdapterPosition
+                if (index != RecyclerView.NO_POSITION) {
+                    controller?.removeMediaItem(index)
+                    queueAdapter.notifyDataSetChanged()
+                    updatePlayer()
+                    true
+                } else {
+                    false
                 }
             }
         }
