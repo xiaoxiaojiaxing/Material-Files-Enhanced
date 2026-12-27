@@ -15,6 +15,9 @@ import me.zhanghai.android.files.util.valueCompat
 object WebDavServerAuthenticator : Authenticator {
     private val transientServers = mutableSetOf<WebDavServer>()
 
+    override fun isEmbeddedOpenList(authority: Authority): Boolean =
+        Settings.STORAGES.valueCompat.any { it is OpenListStorage && it.localAuthority == authority }
+
     override fun getAuthentication(authority: Authority): Authentication? {
         val server = synchronized(transientServers) {
             transientServers.find { it.authority == authority }

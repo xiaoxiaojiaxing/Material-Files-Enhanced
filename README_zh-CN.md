@@ -6,13 +6,12 @@
 
 **质感文件增强版** 是 [zhanghai/MaterialFiles](https://github.com/zhanghai/MaterialFiles) 的一个分支。它保留原有的 Material Design 文件管理体验，并增强 WebDAV、FTP、SFTP、SMB 与内置 OpenList 存储支持，提供完整中文界面、OpenList 官方驱动教程，以及本体内置的音频播放能力。
 
-## v1.5.2 更新
+## v1.5.3 更新
 
-- 横竖屏均可点按封面区域切换面板，或左滑显示歌词、右滑返回封面。旋转后，如果仍是同一首歌，播放器会恢复已打开的歌词面板。
-- 优先读取同目录、同名的 `.lrc` 文件，未取得有效歌词时尝试读取支持的内嵌时间轴歌词。例如，将 `track.lrc` 放在 `track.mp3` 旁边。
-- 横屏可纵向滚动左栏；在可用高度较小的屏幕上，滚动后可访问全部播放控制。
+- 修复从内置 OpenList 的阿里云盘开放平台挂载复制文件到本地时出现的 HTTP 405 错误。
+- 内置 OpenList 的文件属性查询和写操作保留在本地 WebDAV 端点；读取文件仍可跟随下载跳转，但不会把本地端点的凭据转发给下载服务器。外部 WebDAV 的跳转逻辑不变。
 
-[版本说明与下载](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.2)
+[版本说明与下载](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.3) · [v1.5.2 播放器更新](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.2)
 
 ## 关于
 
@@ -37,7 +36,7 @@ Material Files 是一款开源的 Material Design Android 文件管理器。它�
 - **重定向感知连接**：
   - WebDAV：跟随 HTTP 301/302/303/307/308 重定向，包括 HTTPS → HTTP；保留 WebDAV 方法、请求体和查询字符串；当前端剥离原始路径前缀时，自动发现真实的 WebDAV 端点；使 MOVE/COPY 的 `Destination` 与实际生效主机保持一致。
   - FTP、SFTP 和 SMB：探测 `https://<host>/` 和 `http://<host>/`，跟随重定向，并将解析出的主机用于协议连接。每次新建连接时都会重新检测，以便捕获变更后的重定向目标。
-- **凭据处理**：配置的凭据会复用到实际生效的主机；跨源时会先清除相关请求头，再重新认证。
+- **凭据处理**：外部 WebDAV 跳转后可能在目标主机重新认证。内置 OpenList 的凭据仅用于本机回环端点，不会转发给跳转后的下载服务器。
 - **音频播放（内置，留声机功能整合）**：点击音频即播、同目录自动组队列；底部**迷你播放条**可随时控制。全屏播放页自适应多形态屏幕：竖屏下滑队列时**专辑图自动向上收缩**让出空间，横屏自动切换**左右分栏**（左封面/控制、右队列）；控制按钮等比排布适配任意宽度；状态栏沉浸式处理。支持封面提取、实时标签元数据、队列管理、收藏、倍速、定时关闭、随机与循环。Media3 后台服务提供锁屏/通知媒体控制，文件通过 NIO2 存储与 FileProvider 流式读取。
 - **坚实的技术基础**：Java NIO2 文件 API、LiveData/ViewModel，以及 Linux 系统调用（而非解析 `ls` 输出）。
 

@@ -69,7 +69,7 @@ Java NIO2 SPI：每种后端实现 `FileSystemProvider/FileSystem/Path/Directory
 | `remote/` | 跨进程（客户端进程 → 服务进程）Binder | AIDL |
 | `common/` | 通用实现基类（`FileSystemObject`、`AttributeView`…） | — |
 
-**重定向感知补丁**（本分支）：`webdav/client/WebDavRedirectInterceptor.kt`、`HostRedirectResolver.kt` —— HTTP 301/302/303/307/308 跟随、真实端点发现、MOVE/COPY Destination 一致性；FTP/SFTP/SMB 在 `client` 层探测 `https://<host>/` 重定向。
+**重定向感知补丁**（本分支）：外部 WebDAV 使用 `webdav/client/WebDavRedirectInterceptor.kt` 发现真实端点，并维持 MOVE/COPY `Destination` 一致性；FTP/SFTP/SMB 使用 `HostRedirectResolver.kt` 在客户端探测主机重定向。自 v1.5.3 起，内置 OpenList 由 `Client` 依据 `WebDavServerAuthenticator` 识别并直连回环端点，不做外部 WebDAV 的 HEAD/GET 端点探测；`EmbeddedOpenListRedirectInterceptor` 只允许 GET/HEAD 跟随下载地址，保留 Range 且不携带回环认证请求头。属性查询（PROPFIND）和写操作不会重放到下载地址。
 
 ### 2.4 filelist/、fileaction/、filejob/、fileproperties/（文件管理 UI）
 - `filelist/`：文件列表页（面包屑、多选、排序、搜索入口）。

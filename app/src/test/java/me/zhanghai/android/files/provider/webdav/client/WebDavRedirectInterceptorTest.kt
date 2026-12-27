@@ -14,10 +14,86 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
 class WebDavRedirectInterceptorTest {
+    @Test
+    fun embeddedOpenListKeepsMetadataLocalAndFollowsOnlyDownloadRedirects() {
+        MockWebServer().use { local ->
+            MockWebServer().use { download ->
+                local.start()
+                download.start()
+                val file = local.url("/dav/ali/test.txt")
+                val signed = download.url("/blob?signature=test")
+                local.dispatcher = object : Dispatcher() {
+                    override fun dispatch(request: RecordedRequest): MockResponse = when (request.method) {
+                        "PROPFIND" -> MockResponse.Builder().code(207).body(
+                            """<D:multistatus xmlns:D="DAV:"><D:response><D:href>/dav/ali/test.txt</D:href>
+                                <D:propstat><D:prop><D:getcontentlength>4</D:getcontentlength></D:prop>
+                                <D:status>HTTP/1.1 200 OK</D:status></D:propstat>
+                                </D:response></D:multistatus>""".trimIndent()
+                        ).build()
+                        else -> MockResponse.Builder().code(302).addHeader("Location", signed).build()
+                    }
+                }
+                download.enqueue(MockResponse.Builder().code(206).body("es")
+                    .addHeader("Content-Range", "bytes 1-2/4").build())
+
+                val authority = Authority.fromHttpUrl(file, "admin")
+                val authenticator = object : Authenticator {
+                    override fun getAuthentication(authority: Authority): Authentication =
+                        AccessTokenAuthentication("loopback-only")
+                }
+                val client = Client.createEmbeddedClient(authority, authenticator, OkHttpClient())
+                val propfind = Request.Builder().url(file).header("Depth", "0")
+                    .method("PROPFIND", "<D:propfind xmlns:D=\"DAV:\"/>".toRequestBody()).build()
+                val get = Request.Builder().url(file).header("Range", "bytes=1-2").build()
+                client.newCall(propfind).execute().use { assertEquals(207, it.code) }
+                client.newCall(get).execute().use {
+                    assertEquals(206, it.code)
+                    assertEquals("es", it.body.string())
+                }
+                // A download redirect must not affect a later metadata lookup for the same path.
+                client.newCall(propfind).execute().use { assertEquals(207, it.code) }
+                val localRequests = drain(local)
+                assertEquals(listOf("PROPFIND", "GET", "PROPFIND"), localRequests.map { it.method })
+                assertTrue(localRequests.all { it.headers["Authorization"] == "Bearer loopback-only" })
+                val request = download.takeRequest(1, TimeUnit.SECONDS)!!
+                assertEquals("signature=test", request.url.encodedQuery)
+                assertEquals("bytes=1-2", request.headers["Range"])
+                assertNull(request.headers["Authorization"])
+                assertEquals(1, download.requestCount)
+            }
+        }
+    }
+
+    @Test
+    fun embeddedOpenListDoesNotReplayDavWritesAtDownloadUrl() {
+        MockWebServer().use { local ->
+            MockWebServer().use { download ->
+                local.start()
+                download.start()
+                val file = local.url("/dav/ali/test.txt")
+                local.enqueue(MockResponse.Builder().code(307)
+                    .addHeader("Location", download.url("/not-dav")).build())
+                val authority = Authority.fromHttpUrl(file, "admin")
+                val authenticator = object : Authenticator {
+                    override fun getAuthentication(authority: Authority): Authentication = NoneAuthentication
+                }
+                val client = Client.createEmbeddedClient(authority, authenticator, OkHttpClient())
+                val request = Request.Builder().url(file).delete().build()
+                val failure = org.junit.Assert.assertThrows(IOException::class.java) {
+                    client.newCall(request).execute().close()
+                }
+                assertTrue(failure.message!!.contains("DELETE"))
+                assertEquals(1, local.requestCount)
+                assertEquals(0, download.requestCount)
+            }
+        }
+    }
+
     private fun drain(server: MockWebServer): List<RecordedRequest> {
         val requests = mutableListOf<RecordedRequest>()
         while (true) {

@@ -55,6 +55,7 @@ object Client {
     lateinit var authenticator: Authenticator
 
     private val clients = mutableMapOf<Authority, OkHttpClient>()
+    private val embeddedClients = mutableMapOf<Authority, OkHttpClient>()
     private val redirectInterceptors = mutableMapOf<Authority, WebDavRedirectInterceptor>()
 
     private val collectionMemberCache = Collections.synchronizedMap(WeakHashMap<Path, Response>())
@@ -62,6 +63,9 @@ object Client {
     @Throws(IOException::class)
     private fun getClient(authority: Authority): OkHttpClient {
         synchronized(clients) {
+            if (authenticator.isEmbeddedOpenList(authority)) {
+                return embeddedClients.getOrPut(authority) { createEmbeddedClient(authority, authenticator) }
+            }
             var client = clients[authority]
             if (client == null) {
                 // Credentials must follow the request to the effective host after a redirect.
@@ -113,6 +117,19 @@ object Client {
         }
     }
 
+    /** The embedded endpoint is already known. Its read redirects are download URLs, not DAV. */
+    internal fun createEmbeddedClient(
+        authority: Authority, authenticator: Authenticator, baseClient: OkHttpClient = okHttpClient
+    ): OkHttpClient {
+        val localAuth = OkHttpAuthenticatorInterceptor(authenticator, authority)
+        val directClient = baseClient.newBuilder().followRedirects(false).build()
+        return directClient.newBuilder()
+            .addInterceptor(EmbeddedOpenListRedirectInterceptor(directClient))
+            .addNetworkInterceptor(localAuth)
+            .authenticator(localAuth)
+            .build()
+    }
+
     /**
      * dav4jvm parses <href> values relative to the URL passed to DavResource. If we pass the
      * original URL while actually contacting a redirected host, members are classified as
@@ -122,6 +139,7 @@ object Client {
     @Throws(IOException::class)
     private fun effectiveUrl(path: Path): HttpUrl {
         val original = path.url
+        if (authenticator.isEmbeddedOpenList(path.authority)) return original
         val interceptor = synchronized(clients) { redirectInterceptors[path.authority] }
             ?: return original
         return interceptor.resolve(original)

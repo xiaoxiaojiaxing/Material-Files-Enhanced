@@ -6,13 +6,12 @@
 
 **质感文件增强版** (Material Files Enhanced) is a fork of [zhanghai/MaterialFiles](https://github.com/zhanghai/MaterialFiles). It keeps the original Material Design file manager and enhances redirect-aware network storage (WebDAV, FTP, SFTP, SMB), built-in OpenList storage, a fully localized Chinese UI, official OpenList setup guides, and native audio playback.
 
-## What's new in v1.5.2
+## What's new in v1.5.3
 
-- Tap the cover area to switch panels, or swipe left for lyrics and right for the cover in either orientation. The player restores the selected lyrics panel after rotation if the same track is still active.
-- The player prefers a same-folder, same-name `.lrc` file and falls back to supported embedded timed lyrics. For example, place `track.lrc` next to `track.mp3`.
-- In landscape, scroll the left pane vertically to reach all playback controls on shorter displays.
+- Fixed HTTP 405 when copying a file from an embedded OpenList Aliyun Drive Open mount to local storage.
+- WebDAV metadata and write requests stay on the embedded endpoint. File downloads can still follow redirects without sending loopback credentials to the download server. External WebDAV redirect handling is unchanged.
 
-[Release notes and downloads](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.2)
+[Release notes and downloads](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.3) · [v1.5.2 player improvements](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.2)
 
 ## About
 
@@ -37,7 +36,7 @@ This enhanced fork adds three major capabilities:
 - **Redirect-aware connections**:
   - WebDAV: follows HTTP 301/302/303/307/308 redirects, including HTTPS → HTTP; preserves WebDAV methods, request bodies and query strings; discovers the real WebDAV endpoint when a front end strips the original path prefix; keeps MOVE/COPY `Destination` consistent with the effective host.
   - FTP, SFTP and SMB: probes `https://<host>/` and `http://<host>/`, follows redirects, and uses the resolved host for the protocol connection. Re-checks on every new connection so changed redirect targets are picked up.
-- **Credentials**: configured credentials are reused for the effective host, with cross-origin headers cleared before re-authentication.
+- **Credentials**: external WebDAV can re-authenticate against the effective host after a redirect. Embedded OpenList credentials stay on the loopback endpoint and are not sent to redirected download servers.
 - **Built-in audio playback (Gramophone features integrated)**: tap-to-play with same-folder queues, a persistent **mini now-playing bar**, and a full player with cover art, live tag metadata, queue management, favorites, speed control, sleep timer, shuffle and repeat. A Media3 playback service provides background and system media controls while the existing NIO2 storage/FileProvider streams local and remote files.
 - **Solid foundation**: Java NIO2 file API, LiveData/ViewModel, and Linux syscalls rather than parsing `ls` output.
 
