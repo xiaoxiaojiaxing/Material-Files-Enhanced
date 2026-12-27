@@ -28,13 +28,6 @@
                 android:id="@+id/coverContainer"
                 android:layout_width="0dp"
                 android:layout_height="0dp" />
-
-            <!-- 歌词视图占位（横屏也支持歌词，显示在左栏） -->
-            <me.zhanghai.android.files.audio.LrcView
-                android:id="@+id/lrcView"
-                android:layout_width="0dp"
-                android:layout_height="0dp"
-                android:visibility="gone" />
         </com.google.android.material.appbar.CollapsingToolbarLayout>
     </com.google.android.material.appbar.AppBarLayout>
 
@@ -81,14 +74,28 @@
                 android:orientation="vertical"
                 android:paddingBottom="16dp">
 
-                <ImageView
-                    android:id="@+id/cover"
-                    android:layout_width="200dp"
-                    android:layout_height="200dp"
-                    android:layout_marginTop="12dp"
-                    android:contentDescription="@string/audio_player_title"
-                    android:scaleType="centerCrop"
-                    android:src="@drawable/player_icon_album_48dp" />
+                <!-- 封面 + 歌词面板容器：左右滑动切换 -->
+                <FrameLayout
+                    android:layout_width="220dp"
+                    android:layout_height="220dp"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="12dp">
+
+                    <ImageView
+                        android:id="@+id/cover"
+                        android:layout_width="200dp"
+                        android:layout_height="200dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@string/audio_player_title"
+                        android:scaleType="centerCrop"
+                        android:src="@drawable/player_icon_album_48dp" />
+
+                    <me.zhanghai.android.files.audio.LrcView
+                        android:id="@+id/lrcView"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:visibility="invisible" />
+                </FrameLayout>
 
                 <TextView
                     android:id="@+id/title"

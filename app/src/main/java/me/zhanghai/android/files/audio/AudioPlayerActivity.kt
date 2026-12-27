@@ -10,7 +10,6 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
-import android.view.GestureDetector
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -403,37 +402,98 @@ class AudioPlayerActivity : AppActivity() {
     private var lrcToken = 0
     private var showingLyrics = false
 
-    /** 设置专辑图区域的左右滑动手势：封面 ↔ 歌词，跟手渐入 */
+    /** 设置专辑图区域的左右滑动手势：封面 ↔ 歌词，跟手渐入。
+     *  手动追踪 + requestDisallowInterceptTouchEvent，避免被 AppBarLayout 抢走。 */
     private fun setupCoverSwipe() {
-        val gesture = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onDown(e: MotionEvent): Boolean = true
+        // isShown 检查整条父链可见性（coverContainer 在横屏是 GONE 父链下的 stub）
+        val swipeTarget = if (binding.coverContainer.isShown) {
+            binding.coverContainer
+        } else {
+            binding.cover
+        }
+        val touchSlop = android.view.ViewConfiguration.get(this).scaledTouchSlop
+        var startX = 0f
+        var startY = 0f
+        var lastX = 0f
+        var dragging = false
 
-            override fun onFling(
-                e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float
-            ): Boolean {
-                if (e1 == null) return false
-                val dx = e2.x - e1.x
-                val dy = e2.y - e1.y
-                // 仅处理水平主导的快速滑动
-                if (kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f &&
-                    kotlin.math.abs(dx) > 120 && kotlin.math.abs(velocityX) > 300
-                ) {
-                    if (dx < 0 && !showingLyrics) {
-                        animateShowLyrics(true)
-                        return true
+        // 点按封面也可切换歌词（双保险）
+        swipeTarget.setOnClickListener {
+            if (binding.lrcView?.lines?.isNotEmpty() == true) {
+                animateShowLyrics(!showingLyrics)
+            }
+        }
+        swipeTarget.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    startX = event.rawX
+                    startY = event.rawY
+                    lastX = event.rawX
+                    dragging = false
+                    // 不消费 DOWN：让 clickable 视图的 click 机制正常工作
+                    false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - startX
+                    val dy = event.rawY - startY
+                    // 水平位移超过阈值 且 水平主导 → 拦截所有父容器的滚动拦截
+                    if (!dragging && kotlin.math.abs(dx) > touchSlop * 2 &&
+                        kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f
+                    ) {
+                        dragging = true
+                        view.parent?.requestDisallowInterceptTouchEvent(true)
                     }
-                    if (dx > 0 && showingLyrics) {
-                        animateShowLyrics(false)
-                        return true
+                    if (dragging) {
+                        // 跟手移动封面/歌词
+                        val width = view.width.coerceAtLeast(1)
+                        val progress = (kotlin.math.abs(dx) / width).coerceIn(0f, 1f)
+                        if (!showingLyrics && dx < 0) {
+                            // 向左拖：封面跟手左移渐隐、歌词渐入
+                            binding.cover.translationX = dx
+                            binding.cover.alpha = 1f - progress * 0.7f
+                            binding.lrcView?.apply {
+                                visibility = View.VISIBLE
+                                alpha = progress
+                                translationX = dx * 0.5f
+                            }
+                        } else if (showingLyrics && dx > 0) {
+                            // 向右拖：歌词跟手右移渐隐、封面渐入
+                            binding.lrcView?.let { lrc ->
+                                lrc.translationX = dx * 0.5f
+                                lrc.alpha = 1f - progress * 0.7f
+                            }
+                            binding.cover.apply {
+                                visibility = View.VISIBLE
+                                alpha = progress
+                                translationX = dx
+                            }
+                        }
+                        lastX = event.rawX
+                        true
+                    } else false
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val dx = event.rawX - startX
+                    val width = view.width.coerceAtLeast(1)
+                    if (dragging && kotlin.math.abs(dx) > width * 0.25f) {
+                        // 拖过 25% → 切换
+                        animateShowLyrics(!showingLyrics)
+                        view.parent?.requestDisallowInterceptTouchEvent(false)
+                        dragging = false
+                        true
+                    } else if (dragging) {
+                        // 未过阈值 → 回弹
+                        animateShowLyrics(showingLyrics)
+                        view.parent?.requestDisallowInterceptTouchEvent(false)
+                        dragging = false
+                        true
+                    } else {
+                        // 非拖动 = 点击 → 返回 false 让 click listener 处理
+                        false
                     }
                 }
-                return false
+                else -> false
             }
-        })
-        binding.coverContainer.setOnTouchListener { _, event ->
-            // 仅转发手势检测，不拦截触摸——避免阻止 AppBarLayout 纵向滚动
-            gesture.onTouchEvent(event)
-            false
         }
     }
 
