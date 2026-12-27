@@ -1,11 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 横屏播放页：左右分栏——左侧专辑图与播放控制，右侧播放队列 -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- 横屏播放页：左右分栏——左侧专辑图与播放控制，右侧播放队列。
+     根节点必须与竖屏一致为 CoordinatorLayout，否则 ViewBinding bind() 强转崩溃 -->
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical">
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
 
     <!-- ViewBinding 兼容占位：竖屏折叠容器（横屏不使用，隐藏为 0dp） -->
     <com.google.android.material.appbar.AppBarLayout
@@ -301,4 +306,5 @@
                 android:paddingBottom="8dp" />
         </LinearLayout>
     </LinearLayout>
-</LinearLayout>
+    </LinearLayout>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>
