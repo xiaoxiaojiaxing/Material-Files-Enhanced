@@ -15,6 +15,9 @@ import android.widget.ImageView
 import android.widget.SeekBar
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.media3.common.MediaItem
 import me.zhanghai.android.files.app.AppActivity
 import androidx.media3.common.PlaybackException
@@ -23,6 +26,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.appbar.AppBarLayout
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import me.zhanghai.android.files.R
@@ -81,6 +85,30 @@ class AudioPlayerActivity : AppActivity() {
         super.onCreate(savedInstanceState)
         binding = AudioPlayerActivityBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        // 沉浸式状态栏/导航栏：edge-to-edge 后自行消费 insets
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+        // 竖屏折叠动画：向下滚动队列时专辑图向上收缩，让出可视空间
+        binding.appBarLayout.takeIf { it.visibility == android.view.View.VISIBLE }?.let { appBar ->
+            val coverContainer = binding.coverContainer
+            val cover = binding.cover
+            appBar.addOnOffsetChangedListener(
+                AppBarLayout.OnOffsetChangedListener { _, verticalOffset ->
+                    val totalRange = appBar.totalScrollRange.takeIf { it > 0 } ?: return@OnOffsetChangedListener
+                    val fraction = 1f - (-verticalOffset.toFloat() / totalRange).coerceIn(0f, 1f)
+                    // 折叠过程中封面从 1.0 缩到 0.55，透明度略降，形成"向上缩小"效果
+                    val scale = 0.55f + 0.45f * fraction
+                    cover.scaleX = scale
+                    cover.scaleY = scale
+                    cover.alpha = 0.5f + 0.5f * fraction
+                    coverContainer.alpha = 0.3f + 0.7f * fraction
+                }
+            )
+        }
         binding.toolbar.setNavigationOnClickListener { finish() }
         binding.queue.layoutManager = LinearLayoutManager(this)
         binding.queue.adapter = queueAdapter
