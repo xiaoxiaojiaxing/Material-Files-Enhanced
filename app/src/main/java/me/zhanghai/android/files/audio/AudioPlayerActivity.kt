@@ -8,8 +8,12 @@ package me.zhanghai.android.files.audio
 import android.content.ComponentName
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
+import android.net.Uri
 import android.os.Bundle
+import android.view.GestureDetector
 import android.view.LayoutInflater
+import android.view.MotionEvent
+import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.SeekBar
@@ -75,6 +79,9 @@ class AudioPlayerActivity : AppActivity() {
         override fun run() {
             updateProgress()
             updateSleepLabel()
+            // 歌词时间联动
+            binding.lrcView?.takeIf { showingLyrics && it.visibility == View.VISIBLE }
+                ?.updateTime(controller?.currentPosition ?: 0L)
             if (!isFinishing && !isDestroyed) {
                 binding.root.postDelayed(this, PROGRESS_UPDATE_INTERVAL_MS)
             }
@@ -147,6 +154,7 @@ class AudioPlayerActivity : AppActivity() {
         binding.speedLabel.text = getString(
             R.string.audio_player_speed_format, AudioPrefs.getSpeed(this)
         )
+        setupCoverSwipe()
         val token = SessionToken(this, ComponentName(this, AudioPlaybackService::class.java))
         controllerFuture = MediaController.Builder(this, token).buildAsync().also { future ->
             future.addListener({
@@ -318,7 +326,14 @@ class AudioPlayerActivity : AppActivity() {
         updateProgress()
         updateSleepLabel()
         loadCover(current.currentMediaItem)
+        // 曲目切换时加载歌词（复用上方 uri 变量）
+        if (uri != null && uri != lastLyricsUri) {
+            lastLyricsUri = uri
+            loadLyrics(uri)
+        }
     }
+
+    private var lastLyricsUri: Uri? = null
 
     private fun updateSleepLabel() {
         val remaining = AudioPlaybackService.sleepTimerRemainingMs(this)
@@ -381,6 +396,102 @@ class AudioPlayerActivity : AppActivity() {
                 }
             }
         }
+    }
+
+    // ---- 歌词：加载 + 跟手滑动切换 ----
+
+    private var lrcToken = 0
+    private var showingLyrics = false
+
+    /** 设置专辑图区域的左右滑动手势：封面 ↔ 歌词，跟手渐入 */
+    private fun setupCoverSwipe() {
+        val gesture = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent): Boolean = true
+
+            override fun onFling(
+                e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float
+            ): Boolean {
+                if (e1 == null) return false
+                val dx = e2.x - e1.x
+                val dy = e2.y - e1.y
+                // 仅处理水平主导的快速滑动
+                if (kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f &&
+                    kotlin.math.abs(dx) > 120 && kotlin.math.abs(velocityX) > 300
+                ) {
+                    if (dx < 0 && !showingLyrics) {
+                        animateShowLyrics(true)
+                        return true
+                    }
+                    if (dx > 0 && showingLyrics) {
+                        animateShowLyrics(false)
+                        return true
+                    }
+                }
+                return false
+            }
+        })
+        binding.coverContainer.setOnTouchListener { _, event ->
+            // 仅转发手势检测，不拦截触摸——避免阻止 AppBarLayout 纵向滚动
+            gesture.onTouchEvent(event)
+            false
+        }
+    }
+
+    /** 封面 ↔ 歌词切换动画（跟手渐入 / 平滑切换） */
+    private fun animateShowLyrics(show: Boolean) {
+        val cover = binding.cover
+        val lrc = binding.lrcView ?: return
+        val slideDistance = (binding.coverContainer.width * 0.3f).takeIf { it > 0f } ?: 200f
+        showingLyrics = show
+        if (show) {
+            lrc.visibility = View.VISIBLE
+            lrc.alpha = 0f
+            lrc.translationX = slideDistance
+            lrc.animate().alpha(1f).translationX(0f).setDuration(280).start()
+            cover.animate().alpha(0f).scaleX(0.85f).scaleY(0.85f).setDuration(280).start()
+        } else {
+            cover.visibility = View.VISIBLE
+            cover.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(280).start()
+            lrc.animate().alpha(0f).translationX(slideDistance)
+                .setDuration(280).withEndAction { lrc.visibility = View.INVISIBLE }.start()
+        }
+    }
+
+    /** 加载歌词：优先同目录同名 .lrc 文件，回退内嵌歌词 */
+    private fun loadLyrics(uri: Uri?) {
+        if (uri == null) return
+        val token = ++lrcToken
+        LYRICS_EXECUTOR.execute {
+            val lrcText = findLrcFile(uri)?.let { readText(applicationContext, it) }
+            val embedded = if (lrcText == null) EmbeddedLyrics.extract(applicationContext, uri) else null
+            val content = lrcText ?: embedded
+            val parsed = content?.let { LrcParser.parse(it) } ?: emptyList()
+            binding.root.post {
+                if (token != lrcToken || isDestroyed) return@post
+                binding.lrcView?.lines = parsed
+                if (parsed.isNotEmpty()) {
+                    // 当前曲目有歌词时，右上角显示切换提示（缩小图标）
+                    binding.lrcView?.updateTime(controller?.currentPosition ?: 0L)
+                }
+            }
+        }
+    }
+
+    /** 由歌曲 URI 推导同目录同名 .lrc 文件 URI */
+    private fun findLrcFile(songUri: Uri): Uri? {
+        val path = songUri.path ?: return null
+        val lrcPath = if (path.contains('.')) {
+            path.substringBeforeLast('.') + ".lrc"
+        } else {
+            "$path.lrc"
+        }
+        return songUri.buildUpon().path(lrcPath).build()
+    }
+
+    private fun readText(context: android.content.Context, uri: Uri): String? = try {
+        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+    } catch (_: Exception) {
+        null
     }
 
     private fun formatTime(milliseconds: Long): String {
@@ -481,6 +592,9 @@ class AudioPlayerActivity : AppActivity() {
         private const val PROGRESS_UPDATE_INTERVAL_MS = 500L
         private val COVER_EXECUTOR = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "audio-cover").apply { isDaemon = true }
+        }
+        private val LYRICS_EXECUTOR = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "audio-lyrics").apply { isDaemon = true }
         }
     }
 }

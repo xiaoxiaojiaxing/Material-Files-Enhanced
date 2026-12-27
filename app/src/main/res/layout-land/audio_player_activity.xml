@@ -28,6 +28,13 @@
                 android:id="@+id/coverContainer"
                 android:layout_width="0dp"
                 android:layout_height="0dp" />
+
+            <!-- 歌词视图占位（横屏也支持歌词，显示在左栏） -->
+            <me.zhanghai.android.files.audio.LrcView
+                android:id="@+id/lrcView"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:visibility="gone" />
         </com.google.android.material.appbar.CollapsingToolbarLayout>
     </com.google.android.material.appbar.AppBarLayout>
 
