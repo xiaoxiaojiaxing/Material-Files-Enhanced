@@ -6,6 +6,14 @@
 
 **质感文件增强版** 是 [zhanghai/MaterialFiles](https://github.com/zhanghai/MaterialFiles) 的一个分支。它保留原有的 Material Design 文件管理体验，并增强 WebDAV、FTP、SFTP、SMB 与内置 OpenList 存储支持，提供完整中文界面、OpenList 官方驱动教程，以及本体内置的音频播放能力。
 
+## v1.5.2 更新
+
+- 横竖屏均可点按封面区域切换面板，或左滑显示歌词、右滑返回封面。旋转后，如果仍是同一首歌，播放器会恢复已打开的歌词面板。
+- 优先读取同目录、同名的 `.lrc` 文件，未取得有效歌词时尝试读取支持的内嵌时间轴歌词。例如，将 `track.lrc` 放在 `track.mp3` 旁边。
+- 横屏可纵向滚动左栏；在可用高度较小的屏幕上，滚动后可访问全部播放控制。
+
+[版本说明与下载](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.2)
+
 ## 关于
 
 Material Files 是一款开源的 Material Design Android 文件管理器。它以简洁、一致的界面管理本地文件、Root 权限文件、压缩包和网络存储。
@@ -51,7 +59,7 @@ Material Files 是一款开源的 Material Design Android 文件管理器。它�
 - NDK 30.0.16248370
 - CMake 3.22.1
 - Android minSdk 23（Android 6.0 及以上）
-- Go 1.24+ 与 `gomobile`（仅在需要重建内嵌 OpenList 绑定 `app/libs/openlistlib.aar` 时才需要；常规构建使用预编译 AAR 即可）
+- OpenList 绑定 `app/libs/openlistlib.aar`。该生成产物未纳入版本控制；全新克隆后需准备兼容的预编译 AAR，或用 Go 和 `gomobile` 从本分支配套的 OpenList 绑定源码构建。
 
 在 `local.properties` 中设置 `sdk.dir`，然后运行：
 
@@ -59,7 +67,7 @@ Material Files 是一款开源的 Material Design Android 文件管理器。它�
 ./gradlew assembleDebug
 ```
 
-APK 输出到 `app/build/outputs/apk/debug/app-debug.apk`。
+分架构的调试 APK 输出到 `app/build/outputs/apk/debug/`。
 
 运行单元测试：
 

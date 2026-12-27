@@ -6,7 +6,6 @@
 package me.zhanghai.android.files.audio
 
 import android.content.Context
-import android.media.MediaMetadataRetriever
 import android.net.Uri
 import java.io.InputStream
 
@@ -14,7 +13,7 @@ import java.io.InputStream
  * 从音频文件中提取内嵌歌词（USLT / LYRICS 帧）。
  *
  * 覆盖 MP3 ID3v2 USLT、FLAC Vorbis Comment LYRICS/UNSYNCED LYRICS、
- * MP4/M4A ©lyr atom，以及 MediaMetadataRetriever 的通用键。
+ * MP4/M4A ©lyr atom。
  */
 object EmbeddedLyrics {
 
@@ -23,29 +22,6 @@ object EmbeddedLyrics {
      * 仅读取文件头部（≤256 KB），不下载整个远程文件。
      */
     fun extract(context: Context, uri: Uri): String? {
-        // 1) 优先用 MediaMetadataRetriever 通用键（覆盖部分实现）
-        val meta = extractViaRetriever(context, uri)
-        if (!meta.isNullOrBlank()) return meta
-
-        // 2) 读文件头部做 ID3v2 / Vorbis Comment 解析
-        return extractViaBytes(context, uri)
-    }
-
-    private fun extractViaRetriever(context: Context, uri: Uri): String? =
-        try {
-            val retriever = MediaMetadataRetriever()
-            try {
-                retriever.setDataSource(context, uri)
-                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_WRITER)
-                    ?.takeIf { it.isNotBlank() && it.length > 20 }
-            } finally {
-                runCatching { retriever.release() }
-            }
-        } catch (_: Exception) {
-            null
-        }
-
-    private fun extractViaBytes(context: Context, uri: Uri): String? {
         val bytes = readHead(context, uri) ?: return null
         return parseId3v2Uslt(bytes) ?: parseVorbisComment(bytes) ?: parseMp4Lyrics(bytes)
     }

@@ -6,6 +6,14 @@
 
 **质感文件增强版** (Material Files Enhanced) is a fork of [zhanghai/MaterialFiles](https://github.com/zhanghai/MaterialFiles). It keeps the original Material Design file manager and enhances redirect-aware network storage (WebDAV, FTP, SFTP, SMB), built-in OpenList storage, a fully localized Chinese UI, official OpenList setup guides, and native audio playback.
 
+## What's new in v1.5.2
+
+- Tap the cover area to switch panels, or swipe left for lyrics and right for the cover in either orientation. The player restores the selected lyrics panel after rotation if the same track is still active.
+- The player prefers a same-folder, same-name `.lrc` file and falls back to supported embedded timed lyrics. For example, place `track.lrc` next to `track.mp3`.
+- In landscape, scroll the left pane vertically to reach all playback controls on shorter displays.
+
+[Release notes and downloads](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.2)
+
 ## About
 
 Material Files is an open source Material Design file manager for Android. It manages local files, root-access files, archives and network storages with a clean, consistent interface.
@@ -51,7 +59,7 @@ Requirements:
 - NDK 30.0.16248370
 - CMake 3.22.1
 - Android minSdk 23 (Android 6.0+)
-- Go 1.24+ and `gomobile` (only needed to rebuild the embedded OpenList binding `app/libs/openlistlib.aar`; a prebuilt AAR works for normal builds)
+- OpenList binding at `app/libs/openlistlib.aar`. This generated dependency is not included in a fresh checkout; provide a compatible prebuilt AAR or build it from the fork's OpenList binding source with Go and `gomobile`.
 
 Set `sdk.dir` in `local.properties`, then run:
 
@@ -59,7 +67,7 @@ Set `sdk.dir` in `local.properties`, then run:
 ./gradlew assembleDebug
 ```
 
-The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+The architecture-specific debug APKs are written to `app/build/outputs/apk/debug/`.
 
 Run unit tests with:
 

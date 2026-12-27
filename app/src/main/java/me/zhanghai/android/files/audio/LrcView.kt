@@ -10,7 +10,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Rect
 import android.util.AttributeSet
 import android.view.View
 import android.view.animation.DecelerateInterpolator
@@ -32,6 +31,7 @@ class LrcView @JvmOverloads constructor(
     var lines: List<LrcParser.Line> = emptyList()
         set(value) {
             field = value
+            scrollAnimator?.cancel()
             currentLine = -1
             scrollOffset = 0f
             invalidate()
@@ -42,7 +42,6 @@ class LrcView @JvmOverloads constructor(
         private set
 
     private var scrollOffset = 0f
-    private var targetOffset = 0f
     private var scrollAnimator: ValueAnimator? = null
 
     // 尺寸（px）
@@ -57,22 +56,25 @@ class LrcView @JvmOverloads constructor(
         textAlign = Paint.Align.CENTER
     }
 
-    private val textBounds = Rect()
-
     /**
      * 更新到指定播放位置（毫秒）。内部计算应高亮的行并平滑滚动。
      */
-    fun updateTime(positionMs: Long) {
+    fun updateTime(positionMs: Long, animate: Boolean = true) {
         if (lines.isEmpty() || height == 0) return
         // 找到最后一个 timeMs <= positionMs 的行
         var idx = -1
         for (i in lines.indices) {
             if (lines[i].timeMs <= positionMs) idx = i else break
         }
-        if (idx == currentLine) return
+        if (idx == currentLine && animate) return
         currentLine = idx
         val target = computeOffsetForLine(idx)
-        animateScrollTo(target)
+        if (animate) {
+            animateScrollTo(target)
+        } else {
+            scrollAnimator?.cancel()
+            scrollOffset = target
+        }
         invalidate()
     }
 
@@ -92,7 +94,6 @@ class LrcView @JvmOverloads constructor(
 
     private fun animateScrollTo(target: Float) {
         scrollAnimator?.cancel()
-        targetOffset = target
         val animator = ValueAnimator.ofFloat(scrollOffset, target).apply {
             duration = 350
             interpolator = DecelerateInterpolator()
@@ -109,19 +110,14 @@ class LrcView @JvmOverloads constructor(
         super.onDraw(canvas)
         if (lines.isEmpty()) return
         val centerX = width / 2f
-        val centerY = height / 2f
+        var nextY = paddingTop - scrollOffset
 
         for (i in lines.indices) {
-            val line = lines[i]
-            val text = line.text
-            if (text.isBlank()) continue
-
-            // 计算该行的 y 基线位置（含滚动偏移）
-            var y = paddingTop - scrollOffset
-            for (j in 0 until i) {
-                val s = if (j == currentLine) textSizeCurrent else textSizeNormal
-                y += s + lineSpacing
-            }
+            val y = nextY
+            if (y > height + textSizeCurrent) break
+            nextY += (if (i == currentLine) textSizeCurrent else textSizeNormal) + lineSpacing
+            val text = lines[i].text
+            if (text.isBlank() || nextY < -textSizeCurrent) continue
             val dist = abs(i - currentLine)
             val textSize = if (dist == 0) textSizeCurrent
             else if (dist == 1) textSizeCurrent * 0.72f + textSizeNormal * 0.28f
@@ -147,17 +143,8 @@ class LrcView @JvmOverloads constructor(
         }
     }
 
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-        if (lines.isEmpty()) return
-        // 内容高度 = 所有行高 + 间距 + 上下留白
-        var h = paddingTop
-        for (i in lines.indices) {
-            val s = if (i == currentLine) textSizeCurrent else textSizeNormal
-            h += s + lineSpacing
-        }
-        h += paddingTop
-        val w = MeasureSpec.getSize(widthMeasureSpec)
-        setMeasuredDimension(w, maxOf(h, MeasureSpec.getSize(heightMeasureSpec).toFloat()).toInt())
+    override fun onDetachedFromWindow() {
+        scrollAnimator?.cancel()
+        super.onDetachedFromWindow()
     }
 }

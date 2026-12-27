@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.audio
 
+import android.animation.ValueAnimator
 import android.content.ComponentName
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
@@ -13,7 +14,9 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
 import android.widget.SeekBar
 import android.widget.Toast
@@ -52,6 +55,14 @@ class AudioPlayerActivity : AppActivity() {
     private var isUserSeeking = false
     private var progressLoopStarted = false
     private var coverLoadToken = 0
+    private var lastCoverUri: Uri? = null
+    private var lrcToken = 0
+    private var lastLyricsUri: Uri? = null
+    private var restoreLyricsUri: Uri? = null
+    private var showingLyrics = false
+    private var panelProgress = 0f
+    private var panelAnimator: ValueAnimator? = null
+    private var coverCollapseFraction = 1f
 
     private val controllerListener: Player.Listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
@@ -99,19 +110,15 @@ class AudioPlayerActivity : AppActivity() {
             insets
         }
         // 竖屏折叠动画：向下滚动队列时专辑图向上收缩，让出可视空间
-        binding.appBarLayout.takeIf { it.visibility == android.view.View.VISIBLE }?.let { appBar ->
-            val coverContainer = binding.coverContainer
-            val cover = binding.cover
+        binding.appBarLayout.takeIf { it.visibility == View.VISIBLE }?.let { appBar ->
             appBar.addOnOffsetChangedListener(
                 AppBarLayout.OnOffsetChangedListener { _, verticalOffset ->
-                    val totalRange = appBar.totalScrollRange.takeIf { it > 0 } ?: return@OnOffsetChangedListener
-                    val fraction = 1f - (-verticalOffset.toFloat() / totalRange).coerceIn(0f, 1f)
-                    // 折叠过程中封面从 1.0 缩到 0.55，透明度略降，形成"向上缩小"效果
-                    val scale = 0.55f + 0.45f * fraction
-                    cover.scaleX = scale
-                    cover.scaleY = scale
-                    cover.alpha = 0.5f + 0.5f * fraction
-                    coverContainer.alpha = 0.3f + 0.7f * fraction
+                    val totalRange = appBar.totalScrollRange
+                    coverCollapseFraction = if (totalRange > 0) {
+                        (1f + verticalOffset.toFloat() / totalRange).coerceIn(0f, 1f)
+                    } else 1f
+                    binding.coverContainer.alpha = 0.3f + 0.7f * coverCollapseFraction
+                    renderPanel(panelProgress)
                 }
             )
         }
@@ -154,6 +161,8 @@ class AudioPlayerActivity : AppActivity() {
             R.string.audio_player_speed_format, AudioPrefs.getSpeed(this)
         )
         setupCoverSwipe()
+        // Activity 重建后歌词视图没有数据；只记住待恢复的曲目，不跳过重新加载。
+        restoreLyricsUri = savedInstanceState?.getString(STATE_LYRICS_URI)?.let(Uri::parse)
         val token = SessionToken(this, ComponentName(this, AudioPlaybackService::class.java))
         controllerFuture = MediaController.Builder(this, token).buildAsync().also { future ->
             future.addListener({
@@ -326,13 +335,21 @@ class AudioPlayerActivity : AppActivity() {
         updateSleepLabel()
         loadCover(current.currentMediaItem)
         // 曲目切换时加载歌词（复用上方 uri 变量）
-        if (uri != null && uri != lastLyricsUri) {
+        if (uri != lastLyricsUri) {
             lastLyricsUri = uri
-            loadLyrics(uri)
+            ++lrcToken
+            binding.lrcView?.lines = emptyList()
+            if (restoreLyricsUri != uri) restoreLyricsUri = null
+            showLyrics(false, animate = false)
+            if (uri != null) loadLyrics(uri)
         }
     }
 
-    private var lastLyricsUri: Uri? = null
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        val selectedUri = if (showingLyrics) lastLyricsUri else restoreLyricsUri
+        outState.putString(STATE_LYRICS_URI, selectedUri?.toString())
+    }
 
     private fun updateSleepLabel() {
         val remaining = AudioPlaybackService.sleepTimerRemainingMs(this)
@@ -362,6 +379,9 @@ class AudioPlayerActivity : AppActivity() {
     /** Best-effort embedded cover art; never blocks the UI thread. */
     private fun loadCover(item: MediaItem?) {
         val uri = item?.localConfiguration?.uri ?: item?.requestMetadata?.mediaUri
+        if (uri == lastCoverUri) return
+        lastCoverUri = uri
+        val token = ++coverLoadToken
         if (uri == null) {
             binding.cover.setImageResource(R.drawable.player_icon_album_48dp)
             return
@@ -373,7 +393,6 @@ class AudioPlayerActivity : AppActivity() {
                 return
             }
         }
-        val token = ++coverLoadToken
         binding.cover.setImageResource(R.drawable.player_icon_album_48dp)
         COVER_EXECUTOR.execute {
             var retriever: MediaMetadataRetriever? = null
@@ -399,139 +418,129 @@ class AudioPlayerActivity : AppActivity() {
 
     // ---- 歌词：加载 + 跟手滑动切换 ----
 
-    private var lrcToken = 0
-    private var showingLyrics = false
-
-    /** 设置专辑图区域的左右滑动手势：封面 ↔ 歌词，跟手渐入。
-     *  手动追踪 + requestDisallowInterceptTouchEvent，避免被 AppBarLayout 抢走。 */
+    /** Keep touch handling on the fixed parent, not on either animated child. */
     private fun setupCoverSwipe() {
-        // isShown 检查整条父链可见性（coverContainer 在横屏是 GONE 父链下的 stub）
-        val swipeTarget = if (binding.coverContainer.isShown) {
-            binding.coverContainer
-        } else {
-            binding.cover
-        }
-        val touchSlop = android.view.ViewConfiguration.get(this).scaledTouchSlop
+        val panel = binding.coverContainer
+        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
+        val maxThreshold = 72f * resources.displayMetrics.density
         var startX = 0f
         var startY = 0f
-        var lastX = 0f
+        var tracking = false
         var dragging = false
+        var moved = false
+        var fromLyrics = false
 
-        // 点按封面也可切换歌词（双保险）
-        swipeTarget.setOnClickListener {
-            if (binding.lrcView?.lines?.isNotEmpty() == true) {
-                animateShowLyrics(!showingLyrics)
+        panel.setOnClickListener { showLyrics(!showingLyrics) }
+        panel.setOnTouchListener { view, event ->
+            fun finishDrag() {
+                if (dragging) view.parent?.requestDisallowInterceptTouchEvent(false)
+                tracking = false
+                dragging = false
             }
-        }
-        swipeTarget.setOnTouchListener { view, event ->
+            val threshold = (view.width * 0.25f).coerceAtMost(maxThreshold)
+                .coerceAtLeast(touchSlop * 2f)
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     startX = event.rawX
                     startY = event.rawY
-                    lastX = event.rawX
+                    moved = false
                     dragging = false
-                    // 不消费 DOWN：让 clickable 视图的 click 机制正常工作
-                    false
+                    fromLyrics = showingLyrics
+                    tracking = binding.lrcView?.lines?.isNotEmpty() == true
+                    tracking
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    if (!tracking) return@setOnTouchListener false
                     val dx = event.rawX - startX
                     val dy = event.rawY - startY
-                    // 水平位移超过阈值 且 水平主导 → 拦截所有父容器的滚动拦截
-                    if (!dragging && kotlin.math.abs(dx) > touchSlop * 2 &&
-                        kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f
-                    ) {
+                    val horizontal = kotlin.math.abs(dx)
+                    val vertical = kotlin.math.abs(dy)
+                    moved = moved || horizontal > touchSlop || vertical > touchSlop
+                    if (!dragging && horizontal > touchSlop && horizontal > vertical * 1.5f) {
                         dragging = true
+                        panelAnimator?.cancel()
                         view.parent?.requestDisallowInterceptTouchEvent(true)
                     }
                     if (dragging) {
-                        // 跟手移动封面/歌词
-                        val width = view.width.coerceAtLeast(1)
-                        val progress = (kotlin.math.abs(dx) / width).coerceIn(0f, 1f)
-                        if (!showingLyrics && dx < 0) {
-                            // 向左拖：封面跟手左移渐隐、歌词渐入
-                            binding.cover.translationX = dx
-                            binding.cover.alpha = 1f - progress * 0.7f
-                            binding.lrcView?.apply {
-                                visibility = View.VISIBLE
-                                alpha = progress
-                                translationX = dx * 0.5f
-                            }
-                        } else if (showingLyrics && dx > 0) {
-                            // 向右拖：歌词跟手右移渐隐、封面渐入
-                            binding.lrcView?.let { lrc ->
-                                lrc.translationX = dx * 0.5f
-                                lrc.alpha = 1f - progress * 0.7f
-                            }
-                            binding.cover.apply {
-                                visibility = View.VISIBLE
-                                alpha = progress
-                                translationX = dx
-                            }
-                        }
-                        lastX = event.rawX
-                        true
-                    } else false
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    val dx = event.rawX - startX
-                    val width = view.width.coerceAtLeast(1)
-                    if (dragging && kotlin.math.abs(dx) > width * 0.25f) {
-                        // 拖过 25% → 切换
-                        animateShowLyrics(!showingLyrics)
-                        view.parent?.requestDisallowInterceptTouchEvent(false)
-                        dragging = false
-                        true
-                    } else if (dragging) {
-                        // 未过阈值 → 回弹
-                        animateShowLyrics(showingLyrics)
-                        view.parent?.requestDisallowInterceptTouchEvent(false)
-                        dragging = false
-                        true
-                    } else {
-                        // 非拖动 = 点击 → 返回 false 让 click listener 处理
-                        false
+                        val progress = ((if (fromLyrics) dx else -dx) / threshold).coerceIn(0f, 1f)
+                        renderPanel(if (fromLyrics) 1f - progress else progress)
                     }
+                    true
                 }
-                else -> false
+                MotionEvent.ACTION_UP -> {
+                    if (!tracking) return@setOnTouchListener false
+                    if (dragging) {
+                        val dx = event.rawX - startX
+                        val switched = (if (fromLyrics) dx else -dx) >= threshold
+                        showLyrics(if (switched) !fromLyrics else fromLyrics)
+                    } else if (!moved) {
+                        view.performClick()
+                    }
+                    finishDrag()
+                    true
+                }
+                MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
+                    val handled = tracking
+                    if (dragging) showLyrics(showingLyrics)
+                    finishDrag()
+                    handled
+                }
+                else -> tracking
             }
         }
     }
 
-    /** 封面 ↔ 歌词切换动画（跟手渐入 / 平滑切换） */
-    private fun animateShowLyrics(show: Boolean) {
-        val cover = binding.cover
+    private fun showLyrics(show: Boolean, animate: Boolean = true) {
         val lrc = binding.lrcView ?: return
-        val slideDistance = (binding.coverContainer.width * 0.3f).takeIf { it > 0f } ?: 200f
-        showingLyrics = show
-        if (show) {
-            lrc.visibility = View.VISIBLE
-            lrc.alpha = 0f
-            lrc.translationX = slideDistance
-            lrc.animate().alpha(1f).translationX(0f).setDuration(280).start()
-            cover.animate().alpha(0f).scaleX(0.85f).scaleY(0.85f).setDuration(280).start()
-        } else {
-            cover.visibility = View.VISIBLE
-            cover.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(280).start()
-            lrc.animate().alpha(0f).translationX(slideDistance)
-                .setDuration(280).withEndAction { lrc.visibility = View.INVISIBLE }.start()
+        showingLyrics = show && lrc.lines.isNotEmpty()
+        panelAnimator?.cancel()
+        val target = if (showingLyrics) 1f else 0f
+        if (!animate || panelProgress == target) {
+            renderPanel(target)
+            return
+        }
+        panelAnimator = ValueAnimator.ofFloat(panelProgress, target).apply {
+            duration = 220L
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { renderPanel(it.animatedValue as Float) }
+            start()
         }
     }
 
+    private fun renderPanel(progress: Float) {
+        panelProgress = progress
+        val cover = binding.cover
+        val lrc = binding.lrcView ?: return
+        val slide = binding.coverContainer.width * 0.12f
+        cover.visibility = if (progress < 1f) View.VISIBLE else View.INVISIBLE
+        cover.alpha = (1f - progress) * (0.5f + 0.5f * coverCollapseFraction)
+        cover.translationX = -slide * progress
+        val scale = (1f - 0.15f * progress) * (0.55f + 0.45f * coverCollapseFraction)
+        cover.scaleX = scale
+        cover.scaleY = scale
+        lrc.visibility = if (progress > 0f) View.VISIBLE else View.INVISIBLE
+        lrc.alpha = progress
+        lrc.translationX = slide * (1f - progress)
+    }
+
     /** 加载歌词：优先同目录同名 .lrc 文件，回退内嵌歌词 */
-    private fun loadLyrics(uri: Uri?) {
-        if (uri == null) return
-        val token = ++lrcToken
+    private fun loadLyrics(uri: Uri) {
+        val token = lrcToken
         LYRICS_EXECUTOR.execute {
-            val lrcText = findLrcFile(uri)?.let { readText(applicationContext, it) }
-            val embedded = if (lrcText == null) EmbeddedLyrics.extract(applicationContext, uri) else null
-            val content = lrcText ?: embedded
-            val parsed = content?.let { LrcParser.parse(it) } ?: emptyList()
+            val sidecar = findLrcFile(uri)?.let { readText(applicationContext, it) }
+                ?.let(LrcParser::parse).orEmpty()
+            val parsed = sidecar.ifEmpty {
+                EmbeddedLyrics.extract(applicationContext, uri)?.let(LrcParser::parse).orEmpty()
+            }
             binding.root.post {
                 if (token != lrcToken || isDestroyed) return@post
-                binding.lrcView?.lines = parsed
-                if (parsed.isNotEmpty()) {
-                    // 当前曲目有歌词时，右上角显示切换提示（缩小图标）
-                    binding.lrcView?.updateTime(controller?.currentPosition ?: 0L)
+                binding.lrcView?.apply {
+                    lines = parsed
+                    updateTime(controller?.currentPosition ?: 0L, animate = false)
+                }
+                if (restoreLyricsUri == uri) {
+                    restoreLyricsUri = null
+                    showLyrics(parsed.isNotEmpty(), animate = false)
                 }
             }
         }
@@ -574,6 +583,7 @@ class AudioPlayerActivity : AppActivity() {
     }
 
     override fun onDestroy() {
+        panelAnimator?.cancel()
         controller?.removeListener(controllerListener)
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controller = null
@@ -649,6 +659,7 @@ class AudioPlayerActivity : AppActivity() {
     }
 
     companion object {
+        private const val STATE_LYRICS_URI = "selectedLyricsUri"
         private const val PROGRESS_UPDATE_INTERVAL_MS = 500L
         private val COVER_EXECUTOR = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "audio-cover").apply { isDaemon = true }
