@@ -272,7 +272,10 @@ object Client {
             // PATCH capabilities are only needed for writes; a read need not wait for OPTIONS.
             val patchSupport = if (isWritable) resource.getPatchSupport() else PatchSupport.NONE
             return NotifyEntryModifiedSeekableByteChannel(
-                FileByteChannel(resource, patchSupport, isAppend), path as Java8Path
+                FileByteChannel(
+                    resource, patchSupport, isAppend,
+                    retryEmbeddedCapacity = authenticator.isEmbeddedOpenList(path.authority)
+                ), path as Java8Path
             )
         } catch (e: IOException) {
             throw e.toDavException()

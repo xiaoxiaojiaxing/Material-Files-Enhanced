@@ -59,6 +59,7 @@ class AudioPlayerActivity : AppActivity() {
     private var progressLoopStarted = false
     private var coverLoadToken = 0
     private var lastCoverUri: Uri? = null
+    private var lastRemoteArtwork: ByteArray? = null
     private var lrcToken = 0
     private var lyricsTask: Future<*>? = null
     private var lastLyricsUri: Uri? = null
@@ -336,7 +337,7 @@ class AudioPlayerActivity : AppActivity() {
         binding.speed.alpha = if (speed == 1f) 0.6f else 1f
         updateProgress()
         updateSleepLabel()
-        loadCover(current.currentMediaItem)
+        loadCover(current.currentMediaItem, metadata.artworkData)
         // 曲目切换时加载歌词（复用上方 uri 变量）
         if (uri != lastLyricsUri) {
             lastLyricsUri = uri
@@ -382,9 +383,19 @@ class AudioPlayerActivity : AppActivity() {
     }
 
     /** Best-effort embedded cover art; never blocks the UI thread. */
-    private fun loadCover(item: MediaItem?) {
+    private fun loadCover(item: MediaItem?, artwork: ByteArray?) {
         val uri = item?.audioFileUri
+        if (uri?.networkAudioPath != null) {
+            if (uri == lastCoverUri && lastRemoteArtwork.contentEquals(artwork)) return
+            lastCoverUri = uri
+            lastRemoteArtwork = artwork
+            ++coverLoadToken
+            AudioTagLoader.showPlaybackArtwork(binding.cover, artwork)
+            return
+        }
         if (uri == lastCoverUri) return
+        AudioTagLoader.cancelPlaybackArtwork(binding.cover)
+        lastRemoteArtwork = null
         lastCoverUri = uri
         val token = ++coverLoadToken
         if (uri == null) {
@@ -608,6 +619,9 @@ class AudioPlayerActivity : AppActivity() {
     }
 
     override fun onDestroy() {
+        ++coverLoadToken
+        AudioTagLoader.cancelPlaybackArtwork(binding.cover)
+        lastRemoteArtwork = null
         lyricsTask?.cancel(true)
         lyricsTask = null
         panelAnimator?.cancel()

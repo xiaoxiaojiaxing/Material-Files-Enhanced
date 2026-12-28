@@ -9,8 +9,9 @@
 ## What's new in v1.5.5
 
 - Remote audio now uses a separate streaming path with a 256 KiB read-ahead window per open stream and no on-disk cache. Media3 keeps a 15–45 second streaming buffer, subject to its audio byte target. Local playback is unchanged.
+- Remote cover art and track tags come from Media3's playback stream. The player, mini player and queue no longer open extra remote streams for cosmetic metadata; unplayed remote queue entries show their file names.
 - WebDAV, FTP, SFTP and SMB audio use their existing read-only file channels directly. Read-only WebDAV opens no longer probe write capabilities; closing the source releases its channel and read window, with best-effort cancellation of in-flight reads. The original file URI is retained for artwork, lyrics and favorites.
-- WebDAV range reads reject responses with invalid or mismatched `Content-Range`. HTTP `416` counts as end of file only when it confirms that the requested offset is at or beyond the file length. Remote audio format detection retries once if it fails before receiving any bytes.
+- WebDAV range reads reject responses with invalid or mismatched `Content-Range`. HTTP `416` counts as end of file only when it confirms that the requested offset is at or beyond the file length. Embedded OpenList reports temporary read-capacity exhaustion as `503`, not as end of file. For that response, the app can retry the same range up to twice after a short server-specified delay. Canceling a WebDAV range read also cancels the active HTTP request or retry wait. Remote audio format detection retries once if it fails before receiving any bytes.
 - Remote lyrics use a bounded sequential read, separate from playback seeks. Same-name LRC takes priority over embedded lyrics, and switching tracks discards the previous lyrics request.
 
 [Release notes and downloads](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.5) · [v1.5.4 Aliyun upload and playback fixes](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.4) · [v1.5.3 download/copy fix](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.3)

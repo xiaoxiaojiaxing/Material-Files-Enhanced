@@ -63,7 +63,9 @@ internal class WebDavRedirectInterceptor : Interceptor {
                 ?: throw IOException("Redirected without new Location: ${response.request.url}")
             val followUpRequest = rewriteRequest(response.request, response.request.url, target)
             response.close()
-            response = followUpClient.newCall(followUpRequest).execute()
+            response = followUpClient.newCall(followUpRequest).also {
+                original.tag(RangeCallCancellation::class.java)?.attach(it)
+            }.execute()
             ++followUps
         }
         // If the limit is hit, return the 3xx as-is so dav4jvm reports the error as before.

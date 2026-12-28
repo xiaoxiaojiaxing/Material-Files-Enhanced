@@ -57,7 +57,7 @@ try {
     }
     $env:Path = $toolBin + [IO.Path]::PathSeparator + $env:Path
     if ($Test) {
-        Invoke-Checked go @('test', '-short', './openlistlib', './internal/bootstrap', './server/webdav', './drivers/aliyundrive_open')
+        Invoke-Checked go @('test', '-short', './openlistlib', './internal/bootstrap', './internal/net', './server/webdav', './drivers/aliyundrive_open')
     }
     Invoke-Checked gomobile @('bind', '-androidapi', '23', '-target=android/arm,android/arm64', '-ldflags=-s -w', '-o', $Output, './openlistlib')
     Get-FileHash -Algorithm SHA256 -LiteralPath $Output

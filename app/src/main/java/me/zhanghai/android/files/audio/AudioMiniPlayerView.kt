@@ -40,6 +40,8 @@ class AudioMiniPlayerView @JvmOverloads constructor(
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
     private var coverToken = 0
+    private var lastCoverUri: android.net.Uri? = null
+    private var lastRemoteArtwork: ByteArray? = null
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
@@ -77,6 +79,7 @@ class AudioMiniPlayerView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        loadCover(null, null)
         controller?.removeListener(listener)
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controller = null
@@ -97,7 +100,10 @@ class AudioMiniPlayerView @JvmOverloads constructor(
         val player = controller
         val hasQueue = player != null && player.mediaItemCount > 0
         isVisible = hasQueue
-        if (!hasQueue) return
+        if (!hasQueue) {
+            loadCover(null, null)
+            return
+        }
         val item = player.currentMediaItem
         val metadata = player.mediaMetadata
         val uri = item?.audioFileUri
@@ -124,10 +130,23 @@ class AudioMiniPlayerView @JvmOverloads constructor(
                 post { if (isAttachedToWindow) bind() }
             }
         }
-        loadCover(uri)
+        loadCover(uri, metadata.artworkData)
     }
 
-    private fun loadCover(uri: android.net.Uri?) {
+    private fun loadCover(uri: android.net.Uri?, artwork: ByteArray?) {
+        if (uri?.networkAudioPath != null) {
+            if (uri == lastCoverUri && lastRemoteArtwork.contentEquals(artwork)) return
+            lastCoverUri = uri
+            lastRemoteArtwork = artwork
+            ++coverToken
+            AudioTagLoader.showPlaybackArtwork(binding.cover, artwork)
+            return
+        }
+        if (uri == lastCoverUri) return
+        lastCoverUri = uri
+        lastRemoteArtwork = null
+        AudioTagLoader.cancelPlaybackArtwork(binding.cover)
+        val token = ++coverToken
         if (uri == null) {
             binding.cover.setImageResource(R.drawable.player_icon_album_48dp)
             return
@@ -138,7 +157,6 @@ class AudioMiniPlayerView @JvmOverloads constructor(
             binding.cover.scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
             return
         }
-        val token = ++coverToken
         binding.cover.setImageResource(R.drawable.player_icon_album_48dp)
         COVER_EXECUTOR.execute {
             var retriever: MediaMetadataRetriever? = null

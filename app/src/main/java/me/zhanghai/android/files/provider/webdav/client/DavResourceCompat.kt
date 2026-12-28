@@ -25,21 +25,25 @@ import okio.Pipe
 import okio.buffer
 import java.io.IOException
 import java.io.InputStream
+import java.io.InterruptedIOException
 import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.nio.ByteBuffer
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @Throws(DavException::class, IOException::class)
 fun DavResource.getCompat(accept: String, headers: Headers?): InputStream =
     get(accept, headers).also { checkStatus(it) }.body!!.byteStream()
 
 @Throws(DavException::class, IOException::class)
-fun DavResource.getRangeCompat(
+internal fun DavResource.getRangeCompat(
     accept: String,
     offset: Long,
     size: Int,
-    headers: Headers?
+    headers: Headers?,
+    cancellation: RangeCallCancellation? = null,
+    retryEmbeddedCapacity: Boolean = false
 ): InputStream? =
     followRedirects {
         val request = Request.Builder().get().url(location)
@@ -49,7 +53,13 @@ fun DavResource.getRangeCompat(
         request.header("Accept", accept)
         val lastIndex = offset + size - 1
         request.header("Range", "bytes=$offset-$lastIndex")
-        httpClient.newCall(request.build()).execute()
+        request.tag(RangeCallCancellation::class.java, cancellation)
+        val rangeRequest = request.build()
+        if (retryEmbeddedCapacity && cancellation != null) {
+            executeWithEmbeddedCapacityRetry(rangeRequest, cancellation)
+        } else {
+            httpClient.newCall(rangeRequest).also { cancellation?.attach(it) }.execute()
+        }
     }.let { response ->
         try {
             val range = response.header("Content-Range")
@@ -61,7 +71,7 @@ fun DavResource.getRangeCompat(
             }
             checkStatus(response)
             if (response.code != HttpURLConnection.HTTP_PARTIAL) throw HttpException(response)
-            val body = response.body ?: throw IOException("Missing byte-range response body")
+            val body = response.body
             val rangeLength = validatePartialRange(range, offset, size)
             if (body.contentLength() >= 0L && body.contentLength() != rangeLength) {
                 throw IOException("WebDAV byte-range body length does not match Content-Range")
@@ -72,6 +82,65 @@ fun DavResource.getRangeCompat(
             throw e
         }
     }
+
+private fun DavResource.executeWithEmbeddedCapacityRetry(
+    request: Request,
+    cancellation: RangeCallCancellation
+): Response {
+    for (attempt in 0..2) {
+        val response = httpClient.newCall(request).also { cancellation.attach(it) }.execute()
+        // Only the embedded origin can opt in; a 503 from any download redirect is unrelated.
+        val delaySeconds = response.header("Retry-After")?.toLongOrNull()
+        if (attempt == 2 || response.code != HttpURLConnection.HTTP_UNAVAILABLE ||
+            response.request.url != request.url || delaySeconds == null || delaySeconds !in 1L..2L) {
+            return response
+        }
+        response.close()
+        cancellation.waitToRetry(delaySeconds)
+    }
+    error("Unreachable range retry")
+}
+
+/** Bridges a channel read's lifetime to OkHttp, including response-body reads and redirects. */
+internal class RangeCallCancellation(timeoutMillis: Long) {
+    private val startedAt = System.nanoTime()
+    private val timeoutNanos = TimeUnit.MILLISECONDS.toNanos(timeoutMillis)
+    private val cancelledSignal = CountDownLatch(1)
+    private var call: Call? = null
+
+    private fun remainingNanos(): Long = timeoutNanos - (System.nanoTime() - startedAt)
+
+    fun waitToRetry(seconds: Long) {
+        val delayNanos = TimeUnit.SECONDS.toNanos(seconds)
+        if (delayNanos >= remainingNanos()) throw InterruptedIOException("WebDAV range read timed out")
+        if (cancelledSignal.await(delayNanos, TimeUnit.NANOSECONDS)) {
+            throw InterruptedIOException("WebDAV range read cancelled")
+        }
+    }
+
+    @Synchronized
+    fun attach(call: Call) {
+        val remainingNanos = remainingNanos()
+        if (cancelledSignal.count == 0L || remainingNanos <= 0L) {
+            call.cancel()
+        } else {
+            call.timeout().timeout(remainingNanos, TimeUnit.NANOSECONDS)
+            this.call = call
+        }
+    }
+
+    @Synchronized
+    fun cancel() {
+        cancelledSignal.countDown()
+        call?.cancel()
+        call = null
+    }
+
+    @Synchronized
+    fun finish() {
+        call = null
+    }
+}
 
 private const val HTTP_RANGE_NOT_SATISFIABLE = 416
 private val UNSATISFIED_RANGE = Regex("bytes\\s+\\*/(\\d+)", RegexOption.IGNORE_CASE)

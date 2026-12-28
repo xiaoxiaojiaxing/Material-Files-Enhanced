@@ -10,14 +10,18 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.widget.ImageView
+import coil.dispose
+import coil.load
+import me.zhanghai.android.files.R
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 /**
  * Asynchronous ID3/media-tag reader with a small in-memory cache.
  *
- * Media3 only extracts tags for the *current* item while playing, so the queue
- * list needs its own reader to show real artist/album titles for every row.
+ * Local queue rows can load tags independently. Remote rows use their file labels until
+ * Media3 supplies current-item metadata, avoiding duplicate network reads.
  * Lookups run on a single daemon thread; results are cached per URI.
  * Embedded cover art is cached alongside the tags for the mini player / full player.
  */
@@ -53,6 +57,7 @@ object AudioTagLoader {
 
     /** Loads tags once per URI; [onLoaded] runs on the loader thread (post to main as needed). */
     fun loadAsync(context: Context, uri: Uri, onLoaded: (TagInfo) -> Unit) {
+        if (uri.networkAudioPath != null) return
         val key = uri.toString()
         cache[key]?.let {
             return
@@ -68,6 +73,21 @@ object AudioTagLoader {
             runCatching { onLoaded(info) }
         }
     }
+
+    /** Decode artwork already extracted by Media3; never open the remote file again. */
+    fun showPlaybackArtwork(view: ImageView, artwork: ByteArray?) {
+        view.scaleType = if (artwork == null) ImageView.ScaleType.CENTER_INSIDE
+        else ImageView.ScaleType.CENTER_CROP
+        view.load(artwork) {
+            placeholder(R.drawable.player_icon_album_48dp)
+            error(R.drawable.player_icon_album_48dp)
+            fallback(R.drawable.player_icon_album_48dp)
+            memoryCachePolicy(coil.request.CachePolicy.DISABLED)
+            diskCachePolicy(coil.request.CachePolicy.DISABLED)
+        }
+    }
+
+    fun cancelPlaybackArtwork(view: ImageView) = view.dispose()
 
     private fun readTags(context: Context, uri: Uri): TagInfo =
         try {

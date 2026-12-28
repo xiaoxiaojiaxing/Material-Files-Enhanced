@@ -16,6 +16,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 import java.net.InetAddress
+import java.nio.ByteBuffer
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 class WebDavRedirectInterceptorTest {
@@ -54,6 +57,63 @@ class WebDavRedirectInterceptorTest {
             }
             server.enqueue(MockResponse.Builder().code(206).addHeader("Content-Range", "bytes 2-3/4").body("st").build())
             assertEquals("st", resource.getRangeCompat("*/*", 2, 4, null)?.bufferedReader()?.use { it.readText() })
+        }
+    }
+
+    @Test
+    fun interruptedRangeReadCancelsTheHttpCall() {
+        MockWebServer().use { server ->
+            server.start()
+            server.enqueue(MockResponse.Builder().code(206).body("test")
+                .addHeader("Content-Range", "bytes 0-3/4").bodyDelay(5, TimeUnit.SECONDS).build())
+            val cancelled = CountDownLatch(1)
+            val client = OkHttpClient.Builder().followRedirects(false).eventListener(
+                object : okhttp3.EventListener() {
+                    override fun canceled(call: okhttp3.Call) {
+                        cancelled.countDown()
+                    }
+                }
+            ).build()
+            val resource = at.bitfire.dav4jvm.DavResource(client, server.url("/test"))
+            Executors.newSingleThreadExecutor().use { executor ->
+                FileByteChannel(resource, PatchSupport.NONE, false).use { channel ->
+                    val read = executor.submit<Int> { channel.read(ByteBuffer.allocate(4)) }
+                    assertEquals("bytes=0-1048575", server.takeRequest(3, TimeUnit.SECONDS)?.headers?.get("Range"))
+                    assertTrue(read.cancel(true))
+                    assertTrue("Interrupted read must cancel the HTTP request", cancelled.await(2, TimeUnit.SECONDS))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun onlyEmbeddedCapacityResponsesRetryTheSameRange() {
+        MockWebServer().use { server ->
+            server.start()
+            val client = OkHttpClient.Builder().followRedirects(false).build()
+            val resource = at.bitfire.dav4jvm.DavResource(client, server.url("/test"))
+            val overloaded = MockResponse.Builder().code(503).addHeader("Retry-After", "1").build()
+            server.enqueue(overloaded)
+            org.junit.Assert.assertThrows(at.bitfire.dav4jvm.exception.ServiceUnavailableException::class.java) {
+                resource.getRangeCompat("*/*", 2, 2, null, RangeCallCancellation(5_000))
+            }
+            assertEquals(1, server.requestCount)
+            server.enqueue(overloaded)
+            server.enqueue(overloaded)
+            server.enqueue(MockResponse.Builder().code(206).body("st")
+                .addHeader("Content-Range", "bytes 2-3/4").build())
+            assertEquals("st", resource.getRangeCompat(
+                "*/*", 2, 2, null, RangeCallCancellation(5_000), retryEmbeddedCapacity = true
+            )?.bufferedReader()?.use { it.readText() })
+            assertEquals(4, server.requestCount)
+            repeat(4) {
+                assertEquals("bytes=2-3", server.takeRequest(1, TimeUnit.SECONDS)?.headers?.get("Range"))
+            }
+            repeat(3) { server.enqueue(overloaded) }
+            org.junit.Assert.assertThrows(at.bitfire.dav4jvm.exception.ServiceUnavailableException::class.java) {
+                resource.getRangeCompat("*/*", 2, 2, null, RangeCallCancellation(5_000), retryEmbeddedCapacity = true)
+            }
+            assertEquals(7, server.requestCount)
         }
     }
 

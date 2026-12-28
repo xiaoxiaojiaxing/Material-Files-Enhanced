@@ -1767,6 +1767,118 @@ index 0000000000000000000000000000000000000000..7b4f5e5636ad83c0c025cbf49a7c9bec
 +		}
 +	}
 +}
+diff --git a/internal/net/serve.go b/internal/net/serve.go
+index 53604c3..9264a96 100644
+--- a/internal/net/serve.go
++++ b/internal/net/serve.go
+@@ -16,6 +16,7 @@ import (
+ 	"time"
+ 
+ 	"github.com/OpenListTeam/OpenList/v4/internal/conf"
++	"github.com/OpenListTeam/OpenList/v4/internal/errs"
+ 	"github.com/OpenListTeam/OpenList/v4/internal/model"
+ 	"github.com/OpenListTeam/OpenList/v4/pkg/http_range"
+ 	"github.com/OpenListTeam/OpenList/v4/pkg/utils"
+@@ -109,12 +110,7 @@ func ServeHTTP(w http.ResponseWriter, r *http.Request, name string, modTime time
+ 	case len(ranges) == 0:
+ 		reader, err := openRange(ctx, rangeReader, http_range.Range{Length: -1})
+ 		if err != nil {
+-			code = http.StatusRequestedRangeNotSatisfiable
+-			var statusCode HttpStatusCodeError
+-			if errors.As(err, &statusCode) {
+-				code = int(statusCode)
+-			}
+-			http.Error(w, err.Error(), code)
++			writeRangeOpenError(w, err)
+ 			return nil
+ 		}
+ 		sendContent = reader
+@@ -133,12 +129,7 @@ func ServeHTTP(w http.ResponseWriter, r *http.Request, name string, modTime time
+ 		ra := ranges[0]
+ 		sendContent, err = openRange(ctx, rangeReader, ra)
+ 		if err != nil {
+-			code = http.StatusRequestedRangeNotSatisfiable
+-			var statusCode HttpStatusCodeError
+-			if errors.As(err, &statusCode) {
+-				code = int(statusCode)
+-			}
+-			http.Error(w, err.Error(), code)
++			writeRangeOpenError(w, err)
+ 			return nil
+ 		}
+ 		sendSize = ra.Length
+@@ -204,6 +195,23 @@ func ServeHTTP(w http.ResponseWriter, r *http.Request, name string, modTime time
+ 	return nil
+ }
+ 
++func writeRangeOpenError(w http.ResponseWriter, err error) {
++	status := http.StatusBadGateway
++	var upstreamStatus HttpStatusCodeError
++	switch {
++	case errors.Is(err, errs.TemporaryCapacity):
++		w.Header().Set("Retry-After", "1")
++		status = http.StatusServiceUnavailable
++	case errors.Is(err, context.DeadlineExceeded):
++		status = http.StatusGatewayTimeout
++	case errors.As(err, &upstreamStatus) && int(upstreamStatus) != http.StatusRequestedRangeNotSatisfiable:
++		status = int(upstreamStatus)
++	}
++	// The request passed our range check. Upstream failures are not local EOF;
++	// do not include a signed URL or upstream response body in the reply.
++	http.Error(w, http.StatusText(status), status)
++}
++
+ func copyRange(ctx context.Context, dst io.Writer, rangeReader model.RangeReaderIF, requested http_range.Range) (err error) {
+ 	reader, err := openRange(ctx, rangeReader, requested)
+ 	if err != nil {
+diff --git a/internal/net/serve_test.go b/internal/net/serve_test.go
+index d28d2ed..ab2cc66 100644
+--- a/internal/net/serve_test.go
++++ b/internal/net/serve_test.go
+@@ -15,6 +15,7 @@ import (
+ 	"testing"
+ 	"time"
+ 
++	"github.com/OpenListTeam/OpenList/v4/internal/errs"
+ 	"github.com/OpenListTeam/OpenList/v4/pkg/http_range"
+ )
+ 
+@@ -125,6 +126,35 @@ func TestServeHTTPClosesBodyReturnedWithOpenError(t *testing.T) {
+ 	assertRangeLifecycle(t, source, []string{"open:0", "close:0"}, []int{1})
+ }
+ 
++func TestServeHTTPDistinguishesExhaustedCapacityFromEndOfFile(t *testing.T) {
++	for _, tc := range []struct {
++		name, requested, wantRange, wantRetry string
++		openErr                               error
++		status                                int
++	}{
++		{"capacity", "bytes=0-0", "", "1", errs.NewErr(errs.TemporaryCapacity, "private upstream error"), http.StatusServiceUnavailable},
++		{"upstream range error", "bytes=0-0", "", "", HttpStatusCodeError(http.StatusRequestedRangeNotSatisfiable), http.StatusBadGateway},
++		{"file end", "bytes=3-3", "bytes */3", "", nil, http.StatusRequestedRangeNotSatisfiable},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			source := newSequentialRangeSource("abc")
++			source.openErr = tc.openErr
++			request := httptest.NewRequest(http.MethodGet, "/file", nil)
++			request.Header.Set("Range", tc.requested)
++			recorder := httptest.NewRecorder()
++			if err := ServeHTTP(recorder, request, "file.txt", time.Time{}, 3, source); err != nil {
++				t.Fatal(err)
++			}
++			if recorder.Code != tc.status || recorder.Header().Get("Content-Range") != tc.wantRange || recorder.Header().Get("Retry-After") != tc.wantRetry {
++				t.Fatalf("status %d, headers %v", recorder.Code, recorder.Header())
++			}
++			if tc.openErr != nil && recorder.Body.String() != http.StatusText(tc.status)+"\n" {
++				t.Fatal("response exposes upstream details")
++			}
++		})
++	}
++}
++
+ func TestServeHTTPStopsMultipartAfterRangeCloseFailure(t *testing.T) {
+ 	closeErr := errors.New("close failed")
+ 	source := newSequentialRangeSource("abc")
 diff --git a/openlistlib/admin.go b/openlistlib/admin.go
 new file mode 100644
 index 0000000000000000000000000000000000000000..63f50a2d393c5fab66d970e3740f5194c384479d

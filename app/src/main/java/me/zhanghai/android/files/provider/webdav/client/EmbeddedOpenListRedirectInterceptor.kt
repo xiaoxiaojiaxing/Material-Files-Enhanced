@@ -28,7 +28,9 @@ internal class EmbeddedOpenListRedirectInterceptor(private val downloadClient: O
                 .removeHeader("Cookie")
                 .removeHeader("Proxy-Authorization")
                 .build()
-            response = downloadClient.newCall(download).execute()
+            response = downloadClient.newCall(download).also {
+                download.tag(RangeCallCancellation::class.java)?.attach(it)
+            }.execute()
         }
         return response
     }
