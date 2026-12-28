@@ -11,8 +11,8 @@ import android.net.Uri
 import android.util.Log
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.datasource.BaseDataSource
 import androidx.media3.common.PlaybackException
+import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSourceException
 import androidx.media3.datasource.DataSpec
@@ -29,7 +29,11 @@ import me.zhanghai.android.files.provider.common.newByteChannel
 import me.zhanghai.android.files.provider.ftp.isFtpPath
 import me.zhanghai.android.files.provider.sftp.isSftpPath
 import me.zhanghai.android.files.provider.smb.isSmbPath
+import me.zhanghai.android.files.provider.webdav.WebDavPath
+import me.zhanghai.android.files.provider.webdav.client.Client as WebDavClient
 import me.zhanghai.android.files.provider.webdav.isWebDavPath
+import me.zhanghai.android.files.provider.webdav.toFileSystemException
+import at.bitfire.dav4jvm.exception.DavException
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.nio.ByteBuffer
@@ -40,6 +44,7 @@ internal val MediaItem.audioFileUri: Uri?
     get() = requestMetadata.mediaUri ?: localConfiguration?.uri
 
 internal const val REMOTE_AUDIO_EXTRA = "me.zhanghai.android.files.audio.REMOTE"
+internal const val AUDIO_FILE_SIZE_EXTRA = "me.zhanghai.android.files.audio.FILE_SIZE"
 private const val REMOTE_AUDIO_SCHEME = "mf-audio-remote"
 
 internal fun Uri.asRemoteAudioPlaybackUri(): Uri =
@@ -106,7 +111,7 @@ internal class RemoteAudioDataSource(context: Context) : BaseDataSource(true) {
         try {
             val path = contentUri.networkAudioPath
             val available = if (path != null) {
-                val opened = path.newByteChannel(StandardOpenOption.READ).also { channel = it }
+                val opened = openPlaybackChannel(path).also { channel = it }
                 val size = opened.size()
                 if (dataSpec.position > size) {
                     throw DataSourceException(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)
@@ -138,6 +143,17 @@ internal class RemoteAudioDataSource(context: Context) : BaseDataSource(true) {
             }
         }
     }
+
+    private fun openPlaybackChannel(path: Path): SeekableByteChannel =
+        if (path is WebDavPath) {
+            try {
+                WebDavClient.openByteChannel(
+                    path, isAppend = false, isWritable = false, initialReadSize = 128 * 1024
+                )
+            } catch (e: DavException) {
+                throw e.toFileSystemException(path.toString())
+            }
+        } else path.newByteChannel(StandardOpenOption.READ)
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
         val count = window.read(buffer, offset, length) { data, size ->

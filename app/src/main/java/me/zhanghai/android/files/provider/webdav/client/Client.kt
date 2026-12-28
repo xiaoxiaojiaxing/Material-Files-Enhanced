@@ -265,7 +265,9 @@ object Client {
     }
 
     @Throws(DavException::class)
-    fun openByteChannel(path: Path, isAppend: Boolean, isWritable: Boolean): SeekableByteChannel {
+    fun openByteChannel(
+        path: Path, isAppend: Boolean, isWritable: Boolean, initialReadSize: Int? = null
+    ): SeekableByteChannel {
         try {
             val client = getClient(path.authority)
             val resource = DavResource(client, effectiveUrl(path))
@@ -274,7 +276,8 @@ object Client {
             return NotifyEntryModifiedSeekableByteChannel(
                 FileByteChannel(
                     resource, patchSupport, isAppend,
-                    retryEmbeddedCapacity = authenticator.isEmbeddedOpenList(path.authority)
+                    retryEmbeddedCapacity = authenticator.isEmbeddedOpenList(path.authority),
+                    initialReadSize = initialReadSize
                 ), path as Java8Path, isWritable
             )
         } catch (e: IOException) {

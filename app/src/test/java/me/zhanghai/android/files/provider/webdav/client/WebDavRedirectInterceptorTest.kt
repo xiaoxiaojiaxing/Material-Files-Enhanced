@@ -58,6 +58,37 @@ class WebDavRedirectInterceptorTest {
         } as java8.nio.file.Path
 
     @Test
+    fun playbackChannelStartsWithShortRangeAndGrowsWithinExistingCap() {
+        MockWebServer().use { server ->
+            server.start()
+            val client = OkHttpClient.Builder().followRedirects(false).build()
+            val resource = at.bitfire.dav4jvm.DavResource(client, server.url("/test"))
+            val lengths = listOf(131072, 262144, 524288, 1048576, 1048576)
+            var position = 0
+            for (length in lengths) {
+                val end = position + length - 1
+                server.enqueue(MockResponse.Builder().code(206)
+                    .addHeader("Content-Range", "bytes $position-$end/*")
+                    .body(okio.Buffer().write(ByteArray(length) { 4 })).build())
+                position += length
+            }
+            FileByteChannel(resource, PatchSupport.NONE, false, initialReadSize = lengths[0]).use { channel ->
+                var offset = 0
+                for (length in lengths.dropLast(1)) {
+                    val buffer = ByteBuffer.allocate(length)
+                    assertEquals(length, channel.read(buffer))
+                    assertEquals(4, buffer[0].toInt())
+                    assertEquals("bytes=$offset-${offset + length - 1}",
+                        server.takeRequest(3, TimeUnit.SECONDS)?.headers?.get("Range"))
+                    offset += length
+                }
+                assertEquals("bytes=$offset-${offset + lengths.last() - 1}",
+                    server.takeRequest(3, TimeUnit.SECONDS)?.headers?.get("Range"))
+            }
+        }
+    }
+
+    @Test
     fun onlyConfirmedUnsatisfiedRangesCountAsEof() {
         MockWebServer().use { server ->
             server.start()

@@ -678,7 +678,7 @@
 
     <string name="about_title">关于</string>
     <string name="about_version_title">版本</string>
-    <string name="about_enhanced_summary">管理本地文件及 WebDAV、FTP、SFTP、SMB 和内置 OpenList 存储。内置播放器支持同目录队列、后台播放，以及内嵌或同名 LRC 时间轴歌词。\n\nv1.5.7 修复远程缩略图触发目录反复加载的问题。缩略图在后台读取和解码，并限制并发；失败时先显示文件类型图标。</string>
+    <string name="about_enhanced_summary">管理本地文件及 WebDAV、FTP、SFTP、SMB 和内置 OpenList 存储。内置播放器支持同目录队列、后台播放，以及内嵌或同名 LRC 时间轴歌词。\n\nv1.5.8 按文件大小和时长动态调整远端音频的起播缓冲。WebDAV 首次读取更小的数据段，后续播放再逐步扩大读取范围。</string>
     <string name="about_github_title">在 GitHub 上查看</string>
     <string name="about_licenses_title">许可证</string>
     <string name="about_privacy_policy_title">隐私权政策</string>

@@ -26,8 +26,9 @@ class FileByteChannel(
     private val resource: DavResource,
     private val patchSupport: PatchSupport,
     isAppend: Boolean,
-    private val retryEmbeddedCapacity: Boolean = false
-) : AbstractFileByteChannel(isAppend) {
+    private val retryEmbeddedCapacity: Boolean = false,
+    initialReadSize: Int? = null
+) : AbstractFileByteChannel(isAppend, initialReadSize = initialReadSize) {
     private var nextSequentialWritePosition = 0L
     private var sequentialWriteOutputStream: OutputStream? = null
 

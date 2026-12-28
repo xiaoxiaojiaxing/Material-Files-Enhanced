@@ -34,7 +34,8 @@ object AudioPlayback {
                         AudioPlaybackService.mediaItem(
                             file.path.fileProviderUri,
                             file.path.fileName?.toString() ?: file.path.toString(),
-                            isRemote = !file.path.isLocalPath
+                            isRemote = !file.path.isLocalPath,
+                            fileSize = file.attributes.size()
                         )
                     }
                     controller.setMediaItems(items, safeStartIndex, 0L)

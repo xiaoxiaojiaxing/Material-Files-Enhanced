@@ -20,7 +20,6 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.UnrecognizedInputFormatException
@@ -62,10 +61,7 @@ class AudioPlaybackService : MediaSessionService() {
                 RoutingAudioDataSource(localDataSourceFactory, this)
             }
             .setLoadErrorHandlingPolicy(RemoteAudioLoadErrorPolicy())
-        val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMsForStreaming(15_000, 45_000, 1_000, 3_000)
-            .setPrioritizeTimeOverSizeThresholdsForStreaming(false)
-            .build()
+        val loadControl = AdaptiveAudioLoadControl()
         val exoPlayer = ExoPlayer.Builder(this)
             .setMediaSourceFactory(mediaSourceFactory)
             .setLoadControl(loadControl)
@@ -195,14 +191,17 @@ class AudioPlaybackService : MediaSessionService() {
     companion object {
         private var instance: AudioPlaybackService? = null
 
-        fun mediaItem(uri: Uri, title: String, isRemote: Boolean): MediaItem =
+        fun mediaItem(uri: Uri, title: String, isRemote: Boolean, fileSize: Long): MediaItem =
             MediaItem.Builder()
                 .setMediaId("mf_audio:${uri}")
                 .setUri(uri)
                 .setRequestMetadata(
                     MediaItem.RequestMetadata.Builder()
                         .setMediaUri(uri)
-                        .setExtras(Bundle().apply { putBoolean(REMOTE_AUDIO_EXTRA, isRemote) })
+                        .setExtras(Bundle().apply {
+                            putBoolean(REMOTE_AUDIO_EXTRA, isRemote)
+                            if (isRemote && fileSize > 0L) putLong(AUDIO_FILE_SIZE_EXTRA, fileSize)
+                        })
                         .build()
                 )
                 .setMediaMetadata(

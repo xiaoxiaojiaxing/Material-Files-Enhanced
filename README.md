@@ -6,6 +6,11 @@
 
 **质感文件增强版** (Material Files Enhanced) is a fork of [zhanghai/MaterialFiles](https://github.com/zhanghai/MaterialFiles). It keeps the original Material Design file manager and enhances redirect-aware network storage (WebDAV, FTP, SFTP, SMB), built-in OpenList storage, a fully localized Chinese UI, official OpenList setup guides, and native audio playback.
 
+## What's new in v1.5.8
+
+- Remote audio adapts its initial playout buffer to file size and track duration (0.3–1 second of playable audio, not a network wait limit). Unknown sizes or durations keep the existing fallback; local playback and stall recovery keep their existing behavior.
+- WebDAV/OpenList audio starts reading with a 128 KiB range and grows sequential ranges up to the existing 1 MiB limit. No disk audio cache or larger buffer allocation is required.
+
 ## What's new in v1.5.7
 
 - Fixed remote thumbnail reads incorrectly reporting file changes and reloading the directory. Thumbnail fetch and decode run in the background with at most two remote list requests at a time (one for embedded OpenList). Failed thumbnails temporarily keep the file-type icon instead of retrying on every rebind.

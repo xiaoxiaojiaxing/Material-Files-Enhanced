@@ -26,8 +26,13 @@ import java.util.concurrent.Future
 abstract class AbstractFileByteChannel(
     private val isAppend: Boolean,
     private val shouldCancelRead: Boolean = true,
-    private val joinCancelledRead: Boolean = false
+    private val joinCancelledRead: Boolean = false,
+    private val initialReadSize: Int? = null
 ) : ForceableChannel, SeekableByteChannel {
+    init {
+        require(initialReadSize == null || initialReadSize in 1..BUFFER_SIZE)
+    }
+
     private var position = 0L
     private val readBuffer = ReadBuffer()
     private val ioLock = Any()
@@ -201,6 +206,7 @@ abstract class AbstractFileByteChannel(
     private inner class ReadBuffer : Closeable {
         private val buffer = ByteBuffer.allocate(BUFFER_SIZE).apply { limit(0) }
         private var bufferedPosition = 0L
+        private var nextReadSize = initialReadSize ?: BUFFER_SIZE
 
         private var pendingRead: Future<ByteBuffer>? = null
         private val pendingReadLock = Any()
@@ -255,8 +261,12 @@ abstract class AbstractFileByteChannel(
             }
         }
 
-        private fun readIntoBufferAsync(): Future<ByteBuffer> =
-            onReadAsync(bufferedPosition, BUFFER_SIZE, TIMEOUT_MILLIS)
+        private fun readIntoBufferAsync(): Future<ByteBuffer> {
+            // A short first range can be delivered before the larger sequential read-ahead.
+            val size = nextReadSize
+            nextReadSize = (size * 2).coerceAtMost(BUFFER_SIZE)
+            return onReadAsync(bufferedPosition, size, TIMEOUT_MILLIS)
+        }
 
         fun reposition(oldPosition: Long, newPosition: Long) {
             if (newPosition == oldPosition) {
