@@ -13,6 +13,7 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.MoreExecutors
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.file.fileProviderUri
+import me.zhanghai.android.files.filelist.isLocalPath
 
 /** Opens a list of files with the app's own provider and hands playback to the media service. */
 object AudioPlayback {
@@ -32,7 +33,8 @@ object AudioPlayback {
                     val items = audioFiles.map { file ->
                         AudioPlaybackService.mediaItem(
                             file.path.fileProviderUri,
-                            file.path.fileName?.toString() ?: file.path.toString()
+                            file.path.fileName?.toString() ?: file.path.toString(),
+                            isRemote = !file.path.isLocalPath
                         )
                     }
                     controller.setMediaItems(items, safeStartIndex, 0L)

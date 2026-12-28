@@ -100,7 +100,7 @@ class AudioMiniPlayerView @JvmOverloads constructor(
         if (!hasQueue) return
         val item = player.currentMediaItem
         val metadata = player.mediaMetadata
-        val uri = item?.localConfiguration?.uri ?: item?.requestMetadata?.mediaUri
+        val uri = item?.audioFileUri
         val tag = uri?.let { AudioTagLoader.get(it) }
         binding.title.text = tag?.title
             ?: metadata.title

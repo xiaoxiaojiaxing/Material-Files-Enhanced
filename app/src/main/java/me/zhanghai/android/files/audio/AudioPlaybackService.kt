@@ -6,22 +6,27 @@
 package me.zhanghai.android.files.audio
 
 import android.app.PendingIntent
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
+import me.zhanghai.android.files.BuildConfig
 
 /**
  * Process-wide audio playback owner.
@@ -48,7 +53,18 @@ class AudioPlaybackService : MediaSessionService() {
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
+        val localDataSourceFactory = DefaultDataSource.Factory(this)
+        val mediaSourceFactory = DefaultMediaSourceFactory(this)
+            .setDataSourceFactory {
+                RoutingAudioDataSource(localDataSourceFactory, this)
+            }
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMsForStreaming(15_000, 45_000, 1_000, 3_000)
+            .setPrioritizeTimeOverSizeThresholdsForStreaming(false)
+            .build()
         val exoPlayer = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(mediaSourceFactory)
+            .setLoadControl(loadControl)
             // true: transient focus loss ducks, permanent loss pauses, gain resumes.
             .setAudioAttributes(audioAttributes, /* handleAudioFocus = */ true)
             // Pause when headphones are unplugged / Bluetooth is disconnected.
@@ -129,11 +145,21 @@ class AudioPlaybackService : MediaSessionService() {
             controller: MediaSession.ControllerInfo,
             mediaItems: List<MediaItem>
         ) = Futures.immediateFuture(
-            mediaItems.map { item ->
-                val uri = item.localConfiguration?.uri ?: item.requestMetadata.mediaUri
-                if (uri == null) item else item.buildUpon()
+            mediaItems.mapNotNull { item ->
+                val uri = item.audioFileUri ?: return@mapNotNull null
+                val isOwnController = controller.uid == Process.myUid()
+                if (uri.isRemoteAudioPlaybackUri || (!isOwnController &&
+                        uri.authority == BuildConfig.FILE_PROVIDIER_AUTHORITY)) {
+                    return@mapNotNull null
+                }
+                item.buildUpon()
                     .setMediaId("mf_audio:${uri}")
-                    .setUri(uri)
+                    .setUri(
+                        if (isOwnController &&
+                            item.requestMetadata.extras?.getBoolean(REMOTE_AUDIO_EXTRA) == true) {
+                            uri.asRemoteAudioPlaybackUri()
+                        } else uri
+                    )
                     .setRequestMetadata(
                         item.requestMetadata.buildUpon().setMediaUri(uri).build()
                     )
@@ -151,17 +177,19 @@ class AudioPlaybackService : MediaSessionService() {
     companion object {
         private var instance: AudioPlaybackService? = null
 
-        fun mediaItem(uri: Uri, title: String, subtitle: String? = null): MediaItem =
+        fun mediaItem(uri: Uri, title: String, isRemote: Boolean): MediaItem =
             MediaItem.Builder()
                 .setMediaId("mf_audio:${uri}")
                 .setUri(uri)
                 .setRequestMetadata(
-                    MediaItem.RequestMetadata.Builder().setMediaUri(uri).build()
+                    MediaItem.RequestMetadata.Builder()
+                        .setMediaUri(uri)
+                        .setExtras(Bundle().apply { putBoolean(REMOTE_AUDIO_EXTRA, isRemote) })
+                        .build()
                 )
                 .setMediaMetadata(
                     MediaMetadata.Builder()
                         .setTitle(title)
-                        .setArtist(subtitle)
                         .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
                         .build()
                 )

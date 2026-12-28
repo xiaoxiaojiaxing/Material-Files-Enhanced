@@ -678,7 +678,7 @@
 
     <string name="about_title">关于</string>
     <string name="about_version_title">版本</string>
-    <string name="about_enhanced_summary">管理本地文件及 WebDAV、FTP、SFTP、SMB 和内置 OpenList 存储。内置播放器支持同目录队列、后台播放，以及内嵌或同名 LRC 时间轴歌词。\n\nv1.5.4 修复向内置 OpenList 的阿里云盘开放平台挂载上传文件时出现的 HTTP 403，以及直接打开该挂载中的音频时播放失败的问题。</string>
+    <string name="about_enhanced_summary">管理本地文件及 WebDAV、FTP、SFTP、SMB 和内置 OpenList 存储。内置播放器支持同目录队列、后台播放，以及内嵌或同名 LRC 时间轴歌词。\n\nv1.5.5 为非本机音频增加有上限的内存缓冲，不在磁盘保留音频缓存；本地音频继续走原播放路径。</string>
     <string name="about_github_title">在 GitHub 上查看</string>
     <string name="about_licenses_title">许可证</string>
     <string name="about_privacy_policy_title">隐私权政策</string>

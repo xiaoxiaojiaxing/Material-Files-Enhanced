@@ -38,7 +38,10 @@ import com.google.common.util.concurrent.MoreExecutors
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.databinding.AudioPlayerActivityBinding
 import me.zhanghai.android.files.databinding.AudioPlayerQueueItemBinding
+import me.zhanghai.android.files.provider.common.newInputStream
+import java.io.InterruptedIOException
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
 
 /**
  * Native "now playing" screen. [AudioPlaybackService] owns the queue and background
@@ -57,6 +60,7 @@ class AudioPlayerActivity : AppActivity() {
     private var coverLoadToken = 0
     private var lastCoverUri: Uri? = null
     private var lrcToken = 0
+    private var lyricsTask: Future<*>? = null
     private var lastLyricsUri: Uri? = null
     private var restoreLyricsUri: Uri? = null
     private var showingLyrics = false
@@ -199,7 +203,7 @@ class AudioPlayerActivity : AppActivity() {
     }
 
     private fun currentUri() =
-        controller?.currentMediaItem?.let { it.localConfiguration?.uri ?: it.requestMetadata.mediaUri }
+        controller?.currentMediaItem?.audioFileUri
 
     private fun toggleFavorite() {
         val uri = currentUri() ?: return
@@ -284,8 +288,7 @@ class AudioPlayerActivity : AppActivity() {
     private fun updatePlayer() {
         val current = controller ?: return
         val metadata = current.mediaMetadata
-        val uri = current.currentMediaItem?.localConfiguration?.uri
-            ?: current.currentMediaItem?.requestMetadata?.mediaUri
+        val uri = current.currentMediaItem?.audioFileUri
         val tag = uri?.let { AudioTagLoader.get(it) }
         if (uri != null && tag == null) {
             AudioTagLoader.loadAsync(this, uri) {
@@ -338,6 +341,8 @@ class AudioPlayerActivity : AppActivity() {
         if (uri != lastLyricsUri) {
             lastLyricsUri = uri
             ++lrcToken
+            lyricsTask?.cancel(true)
+            lyricsTask = null
             binding.lrcView?.lines = emptyList()
             if (restoreLyricsUri != uri) restoreLyricsUri = null
             showLyrics(false, animate = false)
@@ -378,7 +383,7 @@ class AudioPlayerActivity : AppActivity() {
 
     /** Best-effort embedded cover art; never blocks the UI thread. */
     private fun loadCover(item: MediaItem?) {
-        val uri = item?.localConfiguration?.uri ?: item?.requestMetadata?.mediaUri
+        val uri = item?.audioFileUri
         if (uri == lastCoverUri) return
         lastCoverUri = uri
         val token = ++coverLoadToken
@@ -526,11 +531,16 @@ class AudioPlayerActivity : AppActivity() {
     /** 加载歌词：优先同目录同名 .lrc 文件，回退内嵌歌词 */
     private fun loadLyrics(uri: Uri) {
         val token = lrcToken
-        LYRICS_EXECUTOR.execute {
-            val sidecar = findLrcFile(uri)?.let { readText(applicationContext, it) }
-                ?.let(LrcParser::parse).orEmpty()
-            val parsed = sidecar.ifEmpty {
-                EmbeddedLyrics.extract(applicationContext, uri)?.let(LrcParser::parse).orEmpty()
+        lyricsTask = LYRICS_EXECUTOR.submit {
+            val parsed = try {
+                val sidecar = findLrcFile(uri)?.let { readLyricsText(it) }
+                    ?.let(LrcParser::parse).orEmpty()
+                if (Thread.currentThread().isInterrupted) return@submit
+                sidecar.ifEmpty {
+                    EmbeddedLyrics.extract(applicationContext, uri)?.let(LrcParser::parse).orEmpty()
+                }
+            } catch (_: InterruptedIOException) {
+                return@submit
             }
             binding.root.post {
                 if (token != lrcToken || isDestroyed) return@post
@@ -557,8 +567,23 @@ class AudioPlayerActivity : AppActivity() {
         return songUri.buildUpon().path(lrcPath).build()
     }
 
-    private fun readText(context: android.content.Context, uri: Uri): String? = try {
-        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+    private fun readLyricsText(uri: Uri): String? = try {
+        val path = uri.networkAudioPath
+        val input = if (path != null) path.newInputStream() else contentResolver.openInputStream(uri)
+        input?.bufferedReader()?.use { reader ->
+            val text = StringBuilder()
+            val buffer = CharArray(4096)
+            while (text.length <= MAX_LRC_CHARS) {
+                if (Thread.currentThread().isInterrupted) throw InterruptedIOException()
+                val count = reader.read(buffer, 0, minOf(buffer.size, MAX_LRC_CHARS + 1 - text.length))
+                if (count <= 0) break
+                text.append(buffer, 0, count)
+            }
+            text.takeIf { it.length <= MAX_LRC_CHARS }?.toString()
+        }
+    } catch (e: InterruptedIOException) {
+        if (Thread.currentThread().isInterrupted) throw e
+        null
     } catch (_: Exception) {
         null
     }
@@ -583,6 +608,8 @@ class AudioPlayerActivity : AppActivity() {
     }
 
     override fun onDestroy() {
+        lyricsTask?.cancel(true)
+        lyricsTask = null
         panelAnimator?.cancel()
         controller?.removeListener(controllerListener)
         controllerFuture?.let { MediaController.releaseFuture(it) }
@@ -609,7 +636,7 @@ class AudioPlayerActivity : AppActivity() {
             val item = player.getMediaItemAt(position)
             val metadata = item.mediaMetadata
             val isCurrent = position == player.currentMediaItemIndex
-            val uri = item.localConfiguration?.uri ?: item.requestMetadata.mediaUri
+            val uri = item.audioFileUri
             val tag = uri?.let { AudioTagLoader.get(it) }
             // 当前曲目优先用播放器实时元数据（Media3 边播边提取），其余行用标签缓存。
             val title = tag?.title
@@ -661,6 +688,7 @@ class AudioPlayerActivity : AppActivity() {
     companion object {
         private const val STATE_LYRICS_URI = "selectedLyricsUri"
         private const val PROGRESS_UPDATE_INTERVAL_MS = 500L
+        private const val MAX_LRC_CHARS = 256 * 1024
         private val COVER_EXECUTOR = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "audio-cover").apply { isDaemon = true }
         }

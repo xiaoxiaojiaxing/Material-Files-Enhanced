@@ -50,14 +50,16 @@ fun DavResource.getRangeCompat(
         val lastIndex = offset + size - 1
         request.header("Range", "bytes=$offset-$lastIndex")
         httpClient.newCall(request.build()).execute()
-    }
-        .also {
-            checkStatus(it)
-            if (it.code != HttpURLConnection.HTTP_PARTIAL) {
-                throw HttpException(it)
-            }
+    }.let { response ->
+        try {
+            checkStatus(response)
+            if (response.code != HttpURLConnection.HTTP_PARTIAL) throw HttpException(response)
+            response.body?.byteStream() ?: throw IOException("Missing byte-range response body")
+        } catch (e: Exception) {
+            response.close()
+            throw e
         }
-        .body!!.byteStream()
+    }
 
 // This doesn't follow redirects since the request body is one-shot anyway.
 @Throws(DavException::class, IOException::class)

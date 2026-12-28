@@ -265,11 +265,12 @@ object Client {
     }
 
     @Throws(DavException::class)
-    fun openByteChannel(path: Path, isAppend: Boolean): SeekableByteChannel {
+    fun openByteChannel(path: Path, isAppend: Boolean, isWritable: Boolean): SeekableByteChannel {
         try {
             val client = getClient(path.authority)
             val resource = DavResource(client, effectiveUrl(path))
-            val patchSupport = resource.getPatchSupport()
+            // PATCH capabilities are only needed for writes; a read need not wait for OPTIONS.
+            val patchSupport = if (isWritable) resource.getPatchSupport() else PatchSupport.NONE
             return NotifyEntryModifiedSeekableByteChannel(
                 FileByteChannel(resource, patchSupport, isAppend), path as Java8Path
             )

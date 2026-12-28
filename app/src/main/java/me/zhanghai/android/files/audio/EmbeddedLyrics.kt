@@ -7,7 +7,9 @@ package me.zhanghai.android.files.audio
 
 import android.content.Context
 import android.net.Uri
+import me.zhanghai.android.files.provider.common.newInputStream
 import java.io.InputStream
+import java.io.InterruptedIOException
 
 /**
  * 从音频文件中提取内嵌歌词（USLT / LYRICS 帧）。
@@ -21,25 +23,32 @@ object EmbeddedLyrics {
      * 提取内嵌歌词文本；未找到返回 null。
      * 仅读取文件头部（≤256 KB），不下载整个远程文件。
      */
-    fun extract(context: Context, uri: Uri): String? {
-        val bytes = readHead(context, uri) ?: return null
-        return parseId3v2Uslt(bytes) ?: parseVorbisComment(bytes) ?: parseMp4Lyrics(bytes)
-    }
-
-    /** 读取文件头部（最多 256 KB） */
-    private fun readHead(context: Context, uri: Uri): ByteArray? = try {
-        context.contentResolver.openInputStream(uri)?.use { input: InputStream ->
-            val buf = ByteArray(256 * 1024)
-            var off = 0
-            while (off < buf.size) {
-                val n = input.read(buf, off, buf.size - off)
-                if (n <= 0) break
-                off += n
-            }
-            buf.copyOfRange(0, off)
-        }
+    fun extract(context: Context, uri: Uri): String? = try {
+        val path = uri.networkAudioPath
+        // Lyrics only need a prefix. A sequential stream avoids offset/size requests and can
+        // be closed as soon as the prefix has been parsed, even on a large remote file.
+        val input = if (path != null) path.newInputStream() else context.contentResolver.openInputStream(uri)
+        input?.use(::readHead)?.let(::parseHead)
+    } catch (e: InterruptedIOException) {
+        throw e
     } catch (_: Exception) {
         null
+    }
+
+    private fun parseHead(bytes: ByteArray): String? =
+        parseId3v2Uslt(bytes) ?: parseVorbisComment(bytes) ?: parseMp4Lyrics(bytes)
+
+    /** 读取文件头部（最多 256 KiB）。 */
+    private fun readHead(input: InputStream): ByteArray {
+        val buf = ByteArray(256 * 1024)
+        var off = 0
+        while (off < buf.size) {
+            if (Thread.currentThread().isInterrupted) throw InterruptedIOException()
+            val n = input.read(buf, off, buf.size - off)
+            if (n <= 0) break
+            off += n
+        }
+        return if (off == buf.size) buf else buf.copyOf(off)
     }
 
     // ---- ID3v2 USLT ----

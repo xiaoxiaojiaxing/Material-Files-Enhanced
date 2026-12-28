@@ -80,6 +80,13 @@ Java NIO2 SPI：每种后端实现 `FileSystemProvider/FileSystem/Path/Directory
 ### 2.5 navigation/、ftpserver/
 导航抽屉数据源（存储条目、书签、应用入口）；内置 FTP 服务器（对外共享）。
 
+### 2.6 audio/（本地与远端音频）
+`AudioPlayback` 从 `FileItem.path` 判断本机来源，队列经 MediaSession 交给 `AudioPlaybackService`。非本机来源由服务转换成内部播放 URI；原内容 URI 仍用于歌词、封面、元数据和收藏。
+
+`RoutingAudioDataSource` 将本机交给原 Media3 数据源。远端通过 `RemoteAudioDataSource` 读取：WebDAV（包括 OpenList）、FTP、SFTP、SMB 使用各自可定位的只读通道，其余内容提供器继续用 Android 内容 URI。只读 WebDAV 不发用于探测写能力的 `OPTIONS`，写通道仍保留该请求。新增窗口每个打开源最多 256 KiB、惰性分配、无磁盘缓存；Media3 另有按音频轨道计算的采样缓冲及网络加载重试。拖动、切歌、清空队列和服务释放时，由 Media3 关闭不再使用的数据源、回收读取窗口和底层通道，并尽力取消在途读取。
+
+歌词读取不占用播放通道：已知网络协议采用独立的顺序流；本机与其他内容提供器沿用 `ContentResolver`。`AudioPlayerActivity` 先读同名 LRC（最多 256 Ki 字符），再由 `EmbeddedLyrics` 读取音频头（最多 256 KiB）；切歌或关闭播放器界面会取消旧歌词任务，并拒绝显示过期结果。
+
 ---
 
 ## 3. OpenList 内嵌引擎（本分支核心改造）
@@ -108,7 +115,7 @@ Java NIO2 SPI：每种后端实现 `FileSystemProvider/FileSystem/Path/Directory
 | `admin.go` `common.go` | 管理令牌、日志桥（原绑定层） |
 | `internal/bootstrap/run.go` | **逻辑层精简**：剥离 gin/S3/FTP/SFTP/QUIC/检索/多数据库，仅保留 LoadStorages+TaskManager+回环 WebDAV |
 
-自 v1.5.4 起，`openlistlib/admin.go` 仅为旧版默认内置管理员补齐缺失的 WebDAV 管理位，使经授权的 `PUT` 能进入存储驱动。`OPTIONS` 不再跳过 Basic 认证和用户上下文注入；`server/webdav/webdav.go` 显式设置无正文响应的 HTTP 200，并返回 `DAV` / `Allow` 头。播放器通过 `FileProvider` 打开可定位字节通道后仍要求 `206 Partial Content`。内置阿里云盘开放平台的 Range GET 不再跳往签名下载端，而是复用驱动代理；若上游返回完整 `200`，驱动按请求偏移截取字节，由回环 WebDAV 返回 `206` 和 `Content-Range`。普通下载及其他挂载的策略不变。对于不支持 Range 的上游，较大偏移仍可能增加读取耗时。
+自 v1.5.4 起，`openlistlib/admin.go` 仅为旧版默认内置管理员补齐缺失的 WebDAV 管理位，使经授权的 `PUT` 能进入存储驱动。`OPTIONS` 不再跳过 Basic 认证和用户上下文注入；`server/webdav/webdav.go` 显式设置无正文响应的 HTTP 200，并返回 `DAV` / `Allow` 头。WebDAV 的可定位字节通道仍要求 `206 Partial Content`。内置阿里云盘开放平台的 Range GET 不再跳往签名下载端，而是复用驱动代理；若上游返回完整 `200`，驱动按请求偏移截取字节，由回环 WebDAV 返回 `206` 和 `Content-Range`。普通下载及其他挂载的策略不变。对于不支持 Range 的上游，较大偏移仍可能增加读取耗时。
 
 ### 3.3 Kotlin 侧（app/.../openlist/）
 | 文件 | 职责 |

@@ -6,12 +6,13 @@
 
 **质感文件增强版** (Material Files Enhanced) is a fork of [zhanghai/MaterialFiles](https://github.com/zhanghai/MaterialFiles). It keeps the original Material Design file manager and enhances redirect-aware network storage (WebDAV, FTP, SFTP, SMB), built-in OpenList storage, a fully localized Chinese UI, official OpenList setup guides, and native audio playback.
 
-## What's new in v1.5.4
+## What's new in v1.5.5
 
-- Fixed HTTP 403 when uploading files to an Aliyun Drive Open mount through built-in OpenList. The upgrade restores the missing WebDAV management permission only for the legacy default embedded administrator; custom permissions are unchanged.
-- Fixed direct audio playback from that mount: authenticated WebDAV `OPTIONS` now returns a valid response, and byte-range reads use the embedded proxy because the signed download endpoint can return the full file instead of a partial response. Ordinary downloads retain their configured policy.
+- Remote audio now uses a separate streaming path with a 256 KiB read-ahead window per open stream and no on-disk cache. Media3 keeps a 15–45 second streaming buffer, subject to its audio byte target. Local playback is unchanged.
+- WebDAV, FTP, SFTP and SMB audio use their existing read-only file channels directly. Read-only WebDAV opens no longer probe write capabilities; closing the source releases its channel and read window, with best-effort cancellation of in-flight reads. The original file URI is retained for artwork, lyrics and favorites.
+- Remote lyrics use a bounded sequential read, separate from playback seeks. Same-name LRC takes priority over embedded lyrics, and switching tracks discards the previous lyrics request.
 
-[Release notes and downloads](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.4) · [v1.5.3 download/copy fix](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.3) · [v1.5.2 player improvements](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.2)
+[Release notes and downloads](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.5) · [v1.5.4 Aliyun upload and playback fixes](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.4) · [v1.5.3 download/copy fix](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.3)
 
 ## About
 
@@ -21,7 +22,7 @@ This enhanced fork adds three major capabilities:
 
 1. **Redirect-aware network storage**: when a configured hostname redirects to another address, the app resolves the redirect and connects to the effective host instead of failing.
 2. **Built-in OpenList storage**: the [OpenList](https://github.com/OpenListTeam/OpenList) core is embedded in the app, so supported storage drivers can be added directly and browsed like local directories.
-3. **Native audio playback (Gramophone-class experience)**: select audio files in local, WebDAV, FTP, SFTP, SMB or OpenList directories to play them with a same-folder queue. A **mini now-playing bar** stays at the bottom-right corner of the file list. The full player adapts to any screen form: in portrait, scrolling the queue **collapses the album art upward** to give space to the list; in landscape, a **two-pane split** shows cover/controls on the left and the queue on the right. Control buttons scale proportionally to fit any width. Immersive status-bar handling. Favorites, playback speed (0.5×–2×), sleep timer, shuffle/repeat, ±15 s seek and background playback with system media controls are all included. Playback streams through the host file provider instead of copying entire remote files first.
+3. **Native audio playback (Gramophone-class experience)**: select audio files in local, WebDAV, FTP, SFTP, SMB or OpenList directories to play them with a same-folder queue. A **mini now-playing bar** stays at the bottom-right corner of the file list. The full player adapts to any screen form: in portrait, scrolling the queue **collapses the album art upward** to give space to the list; in landscape, a **two-pane split** shows cover/controls on the left and the queue on the right. Control buttons scale proportionally to fit any width. Immersive status-bar handling. Favorites, playback speed (0.5×–2×), sleep timer, shuffle/repeat, ±15 s seek and background playback with system media controls are all included. Playback streams from the original storage instead of copying entire remote files first.
 
 ## Main features
 
@@ -37,7 +38,7 @@ This enhanced fork adds three major capabilities:
   - WebDAV: follows HTTP 301/302/303/307/308 redirects, including HTTPS → HTTP; preserves WebDAV methods, request bodies and query strings; discovers the real WebDAV endpoint when a front end strips the original path prefix; keeps MOVE/COPY `Destination` consistent with the effective host.
   - FTP, SFTP and SMB: probes `https://<host>/` and `http://<host>/`, follows redirects, and uses the resolved host for the protocol connection. Re-checks on every new connection so changed redirect targets are picked up.
 - **Credentials**: external WebDAV can re-authenticate against the effective host after a redirect. Embedded OpenList credentials stay on the loopback endpoint and are not sent to redirected download servers.
-- **Built-in audio playback (Gramophone features integrated)**: tap-to-play with same-folder queues, a persistent **mini now-playing bar**, and a full player with cover art, live tag metadata, queue management, favorites, speed control, sleep timer, shuffle and repeat. A Media3 playback service provides background and system media controls while the existing NIO2 storage/FileProvider streams local and remote files.
+- **Built-in audio playback (Gramophone features integrated)**: tap-to-play with same-folder queues, a persistent **mini now-playing bar**, and a full player with cover art, live tag metadata, queue management, favorites, speed control, sleep timer, shuffle and repeat. A Media3 service provides background and system media controls. Local playback retains Android content access; supported remote storages stream through their NIO2 read channels.
 - **Solid foundation**: Java NIO2 file API, LiveData/ViewModel, and Linux syscalls rather than parsing `ls` output.
 
 ## Installation

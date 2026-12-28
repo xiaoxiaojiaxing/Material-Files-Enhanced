@@ -231,6 +231,9 @@ abstract class AbstractFileByteChannel(
             } catch (e: CancellationException) {
                 throw InterruptedIOException().apply { initCause(e) }
             } catch (e: InterruptedException) {
+                // This read is no longer in pendingRead; close/seek cannot cancel it later.
+                if (shouldCancelRead) future.cancel(true)
+                Thread.currentThread().interrupt()
                 throw InterruptedIOException().apply { initCause(e) }
             } catch (e: ExecutionException) {
                 val exception = e.cause ?: e
