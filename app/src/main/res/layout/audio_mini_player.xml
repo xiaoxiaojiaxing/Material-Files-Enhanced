@@ -12,7 +12,7 @@
         android:layout_height="48dp"
         android:clickable="true"
         android:focusable="true"
-        app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+        app:cardBackgroundColor="?attr/colorAudioMiniPlayerSurface"
         app:cardCornerRadius="14dp"
         app:cardElevation="6dp"
         app:strokeWidth="0dp">

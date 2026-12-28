@@ -81,6 +81,8 @@ Java NIO2 SPI：每种后端实现 `FileSystemProvider/FileSystem/Path/Directory
 导航抽屉数据源（存储条目、书签、应用入口）；内置 FTP 服务器（对外共享）。
 
 ### 2.6 audio/（本地与远端音频）
+
+迷你播放条和横屏播放页通过 `colorAudioMiniPlayerSurface`、`colorAudioPlayerDivider` 取得卡片背景和分隔线颜色。经典 Material Components 与 Material 3 各自在基础主题中提供映射，避免关闭「质感设计 3」重建界面时解析到未定义的 Material 3 色彩属性。
 `AudioPlayback` 从 `FileItem.path` 判断本机来源，队列经 MediaSession 交给 `AudioPlaybackService`。非本机来源由服务转换成内部播放 URI；原内容 URI 仍用于歌词、封面、元数据和收藏。
 
 `RoutingAudioDataSource` 将本机交给原 Media3 数据源。远端通过 `RemoteAudioDataSource` 读取：WebDAV（包括 OpenList）、FTP、SFTP、SMB 使用各自可定位的只读通道，其余内容提供器继续用 Android 内容 URI。只读 WebDAV 不发用于探测写能力的 `OPTIONS`，写通道仍保留该请求。新增窗口每个打开源最多 256 KiB、惰性分配、无磁盘缓存；Media3 另有按音频轨道计算的采样缓冲及网络加载重试。拖动、切歌、清空队列和服务释放时，由 Media3 关闭不再使用的数据源、回收读取窗口和底层通道，并尽力取消在途读取。

@@ -6,6 +6,12 @@
 
 **质感文件增强版** 是 [zhanghai/MaterialFiles](https://github.com/zhanghai/MaterialFiles) 的一个分支。它保留原有的 Material Design 文件管理体验，并增强 WebDAV、FTP、SFTP、SMB 与内置 OpenList 存储支持，提供完整中文界面、OpenList 官方驱动教程，以及本体内置的音频播放能力。
 
+## v1.5.6 更新
+
+- 修复关闭「质感设计 3」后闪退的问题。迷你播放条及横屏播放页在经典主题和质感设计 3 中分别使用对应的主题颜色。
+
+[版本说明与下载](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.6)
+
 ## v1.5.5 更新
 
 - 非本机音频启用独立流式播放：每个打开的数据源最多使用 256 KiB 的额外读取缓冲，不写磁盘缓存，也不整首下载。Media3 使用 15–45 秒流式缓冲阈值，并受其音频字节目标限制；本机播放不变。

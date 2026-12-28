@@ -8,6 +8,8 @@
 <resources>
 
     <attr name="colorAppBarSurface" format="color" />
+    <attr name="colorAudioMiniPlayerSurface" format="color" />
+    <attr name="colorAudioPlayerDivider" format="color" />
 
     <declare-styleable name="AspectRatioFrameLayout">
         <attr name="aspectRatio" format="float" />

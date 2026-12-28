@@ -271,7 +271,7 @@
         <View
             android:layout_width="1dp"
             android:layout_height="match_parent"
-            android:background="?attr/colorOutline" />
+            android:background="?attr/colorAudioPlayerDivider" />
 
         <!-- 右栏：播放队列 -->
         <LinearLayout

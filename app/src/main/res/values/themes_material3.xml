@@ -32,6 +32,8 @@
         <item name="android:textAppearanceListItemSmall">?textAppearanceListItemSmall</item>
         <item name="floatingActionButtonStyle">?floatingActionButtonSecondaryStyle</item>
         <item name="materialCardViewStyle">@style/Widget.MaterialFiles.CardView</item>
+        <item name="colorAudioMiniPlayerSurface">?colorSurfaceContainerHigh</item>
+        <item name="colorAudioPlayerDivider">?colorOutline</item>
         <item name="navigationViewStyle">@style/Widget.MaterialFiles.Material3.NavigationView</item>
         <item name="simpleMenuPreferenceStyle">@style/Preference.MaterialFiles.Material3.SimpleMenuPreference</item>
         <item name="switchPreferenceCompatStyle">@style/Preference.MaterialFiles.Material3.SwitchPreferenceCompat</item>
@@ -87,6 +89,8 @@
         <item name="android:textAppearanceListItemSmall">?textAppearanceListItemSmall</item>
         <item name="floatingActionButtonStyle">?floatingActionButtonSecondaryStyle</item>
         <item name="materialCardViewStyle">@style/Widget.MaterialFiles.CardView</item>
+        <item name="colorAudioMiniPlayerSurface">?colorSurfaceContainerHigh</item>
+        <item name="colorAudioPlayerDivider">?colorOutline</item>
         <item name="navigationViewStyle">@style/Widget.MaterialFiles.Material3.NavigationView</item>
         <item name="simpleMenuPreferenceStyle">@style/Preference.MaterialFiles.Material3.SimpleMenuPreference</item>
         <item name="switchPreferenceCompatStyle">@style/Preference.MaterialFiles.Material3.SwitchPreferenceCompat</item>

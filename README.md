@@ -6,6 +6,12 @@
 
 **质感文件增强版** (Material Files Enhanced) is a fork of [zhanghai/MaterialFiles](https://github.com/zhanghai/MaterialFiles). It keeps the original Material Design file manager and enhances redirect-aware network storage (WebDAV, FTP, SFTP, SMB), built-in OpenList storage, a fully localized Chinese UI, official OpenList setup guides, and native audio playback.
 
+## What's new in v1.5.6
+
+- Fixed a crash when turning off Material Design 3. The mini player and landscape player now resolve their colors in both the classic and Material 3 themes.
+
+[Release notes and downloads](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.6)
+
 ## What's new in v1.5.5
 
 - Remote audio now uses a separate streaming path with a 256 KiB read-ahead window per open stream and no on-disk cache. Media3 keeps a 15–45 second streaming buffer, subject to its audio byte target. Local playback is unchanged.
