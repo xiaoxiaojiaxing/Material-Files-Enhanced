@@ -838,7 +838,7 @@
 
     <string name="about_title">About</string>
     <string name="about_version_title">Version</string>
-    <string name="about_enhanced_summary">Manage local and network files with WebDAV, FTP, SFTP, SMB and built-in OpenList. The built-in audio player supports same-folder queues, background playback and timed lyrics from embedded tags or same-name LRC files.\n\nv1.5.6 fixes a crash when turning off Material Design 3. The mini player and landscape player work with both themes. Remote audio uses bounded in-memory buffering without an on-disk audio cache.</string>
+    <string name="about_enhanced_summary">Manage local and network files with WebDAV, FTP, SFTP, SMB and built-in OpenList. The built-in audio player supports same-folder queues, background playback and timed lyrics from embedded tags or same-name LRC files.\n\nv1.5.7 fixes repeated directory reloads triggered by remote thumbnails. Thumbnail fetch and decode run in the background with bounded concurrency. If a thumbnail fails, the file-type icon stays visible.</string>
     <string name="about_github_title">View on GitHub</string>
     <string name="about_licenses_title">Licenses</string>
     <string name="about_privacy_policy_title">Privacy policy</string>

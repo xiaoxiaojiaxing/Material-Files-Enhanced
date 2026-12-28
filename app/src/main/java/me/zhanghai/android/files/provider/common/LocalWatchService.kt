@@ -105,9 +105,13 @@ class LocalWatchService : AbstractWatchService<LocalWatchKey>() {
 
 fun NotifyEntryModifiedSeekableByteChannel(
     channel: SeekableByteChannel,
-    path: Path
-) : SeekableByteChannel =
-    if (channel is ForceableChannel) {
+    path: Path,
+    isWritable: Boolean
+): SeekableByteChannel =
+    if (!isWritable) {
+        // A thumbnail or player closing its read handle must not invalidate the directory.
+        channel
+    } else if (channel is ForceableChannel) {
         NotifyEntryModifiedForceableSeekableByteChannel(channel, path)
     } else {
         NotifyEntryModifiedNonForceableSeekableByteChannel(channel, path)

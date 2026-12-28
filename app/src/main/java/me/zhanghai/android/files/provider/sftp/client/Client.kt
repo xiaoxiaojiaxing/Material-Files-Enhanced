@@ -91,7 +91,9 @@ object Client {
     ): SeekableByteChannel {
         val file = open(path, flags, attributes)
         return NotifyEntryModifiedSeekableByteChannel(
-            FileByteChannel(file, flags.contains(OpenMode.APPEND)), path as Java8Path
+            FileByteChannel(file, flags.contains(OpenMode.APPEND)), path as Java8Path,
+            OpenMode.WRITE in flags || OpenMode.APPEND in flags || OpenMode.TRUNC in flags ||
+                OpenMode.CREAT in flags
         )
     }
 

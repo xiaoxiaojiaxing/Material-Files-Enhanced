@@ -23,6 +23,41 @@ import java.util.concurrent.TimeUnit
 
 class WebDavRedirectInterceptorTest {
     @Test
+    fun closingReadOnlyChannelDoesNotInvalidateParentDirectory() {
+        val directory = testPath("directory", null)
+        val path = testPath("file", directory)
+        val client = OkHttpClient.Builder().followRedirects(false).build()
+        val resource = at.bitfire.dav4jvm.DavResource(client, okhttp3.HttpUrl.Builder()
+            .scheme("http").host("localhost").build())
+        me.zhanghai.android.files.provider.common.LocalWatchService().use { watcher ->
+            watcher.register(directory, arrayOf(java8.nio.file.StandardWatchEventKinds.ENTRY_MODIFY))
+            fun open(writable: Boolean) =
+                me.zhanghai.android.files.provider.common.NotifyEntryModifiedSeekableByteChannel(
+                    FileByteChannel(resource, PatchSupport.NONE, false), path, writable
+                )
+            open(false).close()
+            assertNull(watcher.poll())
+            open(true).close()
+            val event = checkNotNull(watcher.poll()).pollEvents().single()
+            assertEquals(java8.nio.file.StandardWatchEventKinds.ENTRY_MODIFY, event.kind())
+            assertEquals(path, event.context())
+        }
+    }
+
+    private fun testPath(name: String, parent: java8.nio.file.Path?): java8.nio.file.Path =
+        java.lang.reflect.Proxy.newProxyInstance(
+            java8.nio.file.Path::class.java.classLoader, arrayOf(java8.nio.file.Path::class.java)
+        ) { proxy, method, args ->
+            when (method.name) {
+                "getParent" -> parent
+                "hashCode" -> name.hashCode()
+                "equals" -> proxy === args?.get(0)
+                "toString" -> name
+                else -> error("Unexpected Path call: ${method.name}")
+            }
+        } as java8.nio.file.Path
+
+    @Test
     fun onlyConfirmedUnsatisfiedRangesCountAsEof() {
         MockWebServer().use { server ->
             server.start()

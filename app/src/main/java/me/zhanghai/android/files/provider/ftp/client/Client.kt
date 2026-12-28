@@ -292,7 +292,7 @@ object Client {
     }
 
     @Throws(IOException::class)
-    fun openByteChannel(path: Path, isAppend: Boolean): SeekableByteChannel {
+    fun openByteChannel(path: Path, isAppend: Boolean, isWritable: Boolean): SeekableByteChannel {
         val authority = path.authority
         val key = connectionKey(authority)
         val client = acquireClient(key)
@@ -302,7 +302,7 @@ object Client {
         return NotifyEntryModifiedSeekableByteChannel(
             FileByteChannel(
                 client, { releaseClient(key, client) }, path.remotePath, isAppend
-            ), path as Java8Path
+            ), path as Java8Path, isWritable
         )
     }
 

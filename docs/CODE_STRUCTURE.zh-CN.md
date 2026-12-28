@@ -72,6 +72,9 @@ Java NIO2 SPI：每种后端实现 `FileSystemProvider/FileSystem/Path/Directory
 **重定向感知补丁**（本分支）：外部 WebDAV 使用 `webdav/client/WebDavRedirectInterceptor.kt` 发现真实端点，并维持 MOVE/COPY `Destination` 一致性；FTP/SFTP/SMB 使用 `HostRedirectResolver.kt` 在客户端探测主机重定向。自 v1.5.3 起，内置 OpenList 由 `Client` 依据 `WebDavServerAuthenticator` 识别并直连回环端点，不做外部 WebDAV 的 HEAD/GET 端点探测；`EmbeddedOpenListRedirectInterceptor` 只允许 GET/HEAD 跟随下载地址，保留 Range 且不携带回环认证请求头。属性查询（PROPFIND）和写操作不会重放到下载地址。
 
 ### 2.4 filelist/、fileaction/、filejob/、fileproperties/（文件管理 UI）
+
+- 列表缩略图显式标记为独立请求；Coil 在 IO 调度器读取和解码，限流覆盖整个执行链，远端最多并发两项、内置 OpenList 最多一项。同一文件版本和尺寸的并发请求串行进入 Coil，以复用成功结果；失败退避 15 秒，记录最多 256 项。停止或回收视图时由 Coil 取消请求。
+- WebDAV（包括内置 OpenList）、FTP、SFTP 仅给具有写入意图的字节通道注册修改通知；只读通道关闭不会触发目录观察器。实际写入仍正常通知文件列表。
 - `filelist/`：文件列表页（面包屑、多选、排序、搜索入口）。
 - `fileaction/`：剪切/复制/删除/压缩等动作。
 - `filejob/`：异步任务（复制进度、通知栏）。

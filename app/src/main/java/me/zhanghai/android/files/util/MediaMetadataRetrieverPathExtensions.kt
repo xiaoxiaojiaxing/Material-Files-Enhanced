@@ -32,7 +32,17 @@ fun MediaMetadataRetriever.setDataSource(path: Path) {
             } catch (e: IOException) {
                 throw IllegalArgumentException(e)
             }
-            setDataSource(PathMediaDataSource(channel))
+            val source = PathMediaDataSource(channel)
+            try {
+                setDataSource(source)
+            } catch (e: RuntimeException) {
+                try {
+                    source.close()
+                } catch (closeError: IOException) {
+                    e.addSuppressed(closeError)
+                }
+                throw e
+            }
         }
     }
 }

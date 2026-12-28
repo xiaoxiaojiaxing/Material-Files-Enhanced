@@ -275,7 +275,7 @@ object Client {
                 FileByteChannel(
                     resource, patchSupport, isAppend,
                     retryEmbeddedCapacity = authenticator.isEmbeddedOpenList(path.authority)
-                ), path as Java8Path
+                ), path as Java8Path, isWritable
             )
         } catch (e: IOException) {
             throw e.toDavException()

@@ -678,7 +678,7 @@
 
     <string name="about_title">关于</string>
     <string name="about_version_title">版本</string>
-    <string name="about_enhanced_summary">管理本地文件及 WebDAV、FTP、SFTP、SMB 和内置 OpenList 存储。内置播放器支持同目录队列、后台播放，以及内嵌或同名 LRC 时间轴歌词。\n\nv1.5.6 修复关闭「质感设计 3」时的闪退；迷你播放条和横屏播放页兼容两套主题。远端音频使用有上限的内存缓冲，不写入磁盘缓存。</string>
+    <string name="about_enhanced_summary">管理本地文件及 WebDAV、FTP、SFTP、SMB 和内置 OpenList 存储。内置播放器支持同目录队列、后台播放，以及内嵌或同名 LRC 时间轴歌词。\n\nv1.5.7 修复远程缩略图触发目录反复加载的问题。缩略图在后台读取和解码，并限制并发；失败时先显示文件类型图标。</string>
     <string name="about_github_title">在 GitHub 上查看</string>
     <string name="about_licenses_title">许可证</string>
     <string name="about_privacy_policy_title">隐私权政策</string>

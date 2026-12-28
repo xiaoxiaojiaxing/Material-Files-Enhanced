@@ -6,6 +6,12 @@
 
 **质感文件增强版** (Material Files Enhanced) is a fork of [zhanghai/MaterialFiles](https://github.com/zhanghai/MaterialFiles). It keeps the original Material Design file manager and enhances redirect-aware network storage (WebDAV, FTP, SFTP, SMB), built-in OpenList storage, a fully localized Chinese UI, official OpenList setup guides, and native audio playback.
 
+## What's new in v1.5.7
+
+- Fixed remote thumbnail reads incorrectly reporting file changes and reloading the directory. Thumbnail fetch and decode run in the background with at most two remote list requests at a time (one for embedded OpenList). Failed thumbnails temporarily keep the file-type icon instead of retrying on every rebind.
+
+[Release notes and downloads](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.7)
+
 ## What's new in v1.5.6
 
 - Fixed a crash when turning off Material Design 3. The mini player and landscape player now resolve their colors in both the classic and Material 3 themes.

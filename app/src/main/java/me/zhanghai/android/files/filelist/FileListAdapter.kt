@@ -21,6 +21,7 @@ import java8.nio.file.Path
 import me.zhanghai.android.fastscroll.PopupTextProvider
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.coil.AppIconPackageName
+import me.zhanghai.android.files.coil.fileListThumbnail
 import me.zhanghai.android.files.compat.foregroundCompat
 import me.zhanghai.android.files.compat.getDrawableCompat
 import me.zhanghai.android.files.compat.isSingleLineCompat
@@ -206,6 +207,12 @@ class FileListAdapter(
         }
     }
 
+    override fun onViewRecycled(holder: ViewHolder) {
+        holder.thumbnailIconImage?.dispose()
+        holder.thumbnailImage.dispose()
+        super.onViewRecycled(holder)
+    }
+
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         throw UnsupportedOperationException()
     }
@@ -269,7 +276,7 @@ class FileListAdapter(
             isVisible = !isDirectory
             setImageResource(iconRes)
             if (shouldLoadThumbnailIcon) {
-                load(path to attributes)
+                load(path to attributes) { fileListThumbnail() }
             }
         }
         holder.thumbnailImage.apply {
@@ -279,6 +286,7 @@ class FileListAdapter(
             isVisible = shouldLoadThumbnail
             if (shouldLoadThumbnail) {
                 load(path to attributes) {
+                    fileListThumbnail()
                     listener { _, _ ->
                         val iconImage = holder.thumbnailIconImage ?: holder.iconImage
                         iconImage.isVisible = false

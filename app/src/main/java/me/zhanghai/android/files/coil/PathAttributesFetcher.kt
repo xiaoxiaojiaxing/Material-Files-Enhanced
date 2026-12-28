@@ -57,7 +57,7 @@ import me.zhanghai.android.files.util.setDataSource as appSetDataSource
 class PathAttributesKeyer : Keyer<Pair<Path, BasicFileAttributes>> {
     override fun key(data: Pair<Path, BasicFileAttributes>, options: Options): String {
         val (path, attributes) = data
-        return "$path:${attributes.lastModifiedInstant.toEpochMilli()}"
+        return "${path.toUri()}:${attributes.lastModifiedInstant.toEpochMilli()}:${attributes.size()}"
     }
 }
 
@@ -73,12 +73,11 @@ class PathAttributesFetcher(
         val (path, attributes) = data
         val (width, height) = options.size
         // @see android.provider.MediaStore.ThumbnailConstants.MINI_SIZE
-        val isThumbnail = width is Dimension.Pixels && width.px <= 512
-            && height is Dimension.Pixels && height.px <= 384
+        val isThumbnail = options.isFileListThumbnail || (width is Dimension.Pixels &&
+            width.px <= 512 && height is Dimension.Pixels && height.px <= 384)
         if (isThumbnail) {
-            width as Dimension.Pixels
-            height as Dimension.Pixels
-            if (path.isDocumentPath && attributes.documentSupportsThumbnail) {
+            if (width is Dimension.Pixels && height is Dimension.Pixels &&
+                path.isDocumentPath && attributes.documentSupportsThumbnail) {
                 val thumbnail = runWithCancellationSignal { signal ->
                     try {
                         DocumentResolver.getThumbnail(
