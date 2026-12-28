@@ -8,8 +8,8 @@
 
 ## What's new in v1.5.8
 
-- Remote audio adapts its initial playout buffer to file size and track duration (0.3–1 second of playable audio, not a network wait limit). Unknown sizes or durations keep the existing fallback; local playback and stall recovery keep their existing behavior.
-- WebDAV/OpenList audio starts reading with a 128 KiB range and grows sequential ranges up to the existing 1 MiB limit. No disk audio cache or larger buffer allocation is required.
+- Remote audio adapts its initial playout buffer to file size and track duration (0.3–1 second of playable audio, not a network wait limit). High average data rates or unknown sizes/durations keep the existing threshold; local playback and stall recovery keep their existing behavior.
+- WebDAV/OpenList MP3 starts reading with a 128 KiB range and grows sequential ranges up to the existing 1 MiB limit. Other formats keep their existing read range. No disk audio cache or larger buffer allocation is required.
 
 ## What's new in v1.5.7
 

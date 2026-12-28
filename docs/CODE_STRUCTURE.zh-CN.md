@@ -85,7 +85,7 @@ Java NIO2 SPI：每种后端实现 `FileSystemProvider/FileSystem/Path/Directory
 
 ### 2.6 audio/（本地与远端音频）
 
-`AdaptiveAudioLoadControl` 使用列表中已有的文件大小和 Media3 解封装后得到的时长，不为起播另开元数据探测。对内置远端音频，起播阈值取曲目时长的 1/80 与约 96 KiB 对应的平均可播放时长中的较小值，再限制在 0.3–1 秒；时长/大小未知时沿用 1 秒。判定考虑播放速度，真正的再缓冲仍用原 3 秒恢复策略，本机和直播交给 Media3 默认规则。WebDAV 播放专用只读通道首段为 128 KiB，随后逐步增至 1 MiB；一般文件读取不改分段策略。
+`AdaptiveAudioLoadControl` 使用列表中已有的文件大小和 Media3 解封装后得到的时长，不为起播另开元数据探测。平均数据率不高于 64 KiB/s 时，初次起播阈值取曲目时长的 1/80，限制在 0.3–1 秒；较高数据率或时长/大小未知时沿用 1 秒。判定考虑播放速度，真正的再缓冲仍用原 3 秒恢复策略，本机和直播交给 Media3 默认规则。WebDAV 播放 MP3 的专用只读通道首段为 128 KiB，随后逐步增至 1 MiB；其他格式及一般文件读取不改分段策略。
 
 迷你播放条和横屏播放页通过 `colorAudioMiniPlayerSurface`、`colorAudioPlayerDivider` 取得卡片背景和分隔线颜色。经典 Material Components 与 Material 3 各自在基础主题中提供映射，避免关闭「质感设计 3」重建界面时解析到未定义的 Material 3 色彩属性。
 `AudioPlayback` 从 `FileItem.path` 判断本机来源，队列经 MediaSession 交给 `AudioPlaybackService`。非本机来源由服务转换成内部播放 URI；原内容 URI 仍用于歌词、封面、元数据和收藏。

@@ -47,6 +47,11 @@ internal const val REMOTE_AUDIO_EXTRA = "me.zhanghai.android.files.audio.REMOTE"
 internal const val AUDIO_FILE_SIZE_EXTRA = "me.zhanghai.android.files.audio.FILE_SIZE"
 private const val REMOTE_AUDIO_SCHEME = "mf-audio-remote"
 
+// A reliable duration/bitrate is not available before the first read. Keep the existing
+// WebDAV window for WAV, lossless formats and unknown containers; MP3 fits the small probe.
+internal fun hasShortWebDavAudioRead(fileName: String?): Boolean =
+    fileName?.endsWith(".mp3", ignoreCase = true) == true
+
 internal fun Uri.asRemoteAudioPlaybackUri(): Uri =
     if (scheme == ContentResolver.SCHEME_CONTENT) buildUpon().scheme(REMOTE_AUDIO_SCHEME).build()
     else this
@@ -145,7 +150,7 @@ internal class RemoteAudioDataSource(context: Context) : BaseDataSource(true) {
     }
 
     private fun openPlaybackChannel(path: Path): SeekableByteChannel =
-        if (path is WebDavPath) {
+        if (path is WebDavPath && hasShortWebDavAudioRead(path.fileName?.toString())) {
             try {
                 WebDavClient.openByteChannel(
                     path, isAppend = false, isWritable = false, initialReadSize = 128 * 1024

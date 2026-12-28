@@ -50,11 +50,12 @@ internal class AdaptiveAudioLoadControl : DefaultLoadControl(
     }
 }
 
-/** Bound startup in playout time and by roughly 96 KiB of audio at the track's average rate. */
+/** Estimate the data rate from file size and duration before accelerating initial playout. */
 internal fun remoteStartupTargetUs(fileSize: Long, durationUs: Long): Long {
-    // No new metadata request: unknown sizes/durations use the normal one-second threshold.
+    // No new metadata request. Unknown and high-rate tracks keep the existing reserve:
+    // at a high byte rate, lowering the threshold moves the wait after the first sound.
     if (fileSize <= 0L || durationUs <= 0L) return 1_000_000L
-    val sizeBased = (durationUs.toDouble() * (96 * 1024) / fileSize).coerceAtMost(1_000_000.0)
-    val durationBased = (durationUs / 80L).coerceAtMost(1_000_000L)
-    return minOf(sizeBased.toLong(), durationBased).coerceAtLeast(300_000L)
+    val bytesPerSecond = fileSize.toDouble() * 1_000_000 / durationUs
+    if (bytesPerSecond > 64 * 1024) return 1_000_000L
+    return (durationUs / 80L).coerceIn(300_000L, 1_000_000L)
 }

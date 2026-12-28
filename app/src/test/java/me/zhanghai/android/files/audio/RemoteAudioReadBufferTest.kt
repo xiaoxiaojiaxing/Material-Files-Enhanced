@@ -15,10 +15,19 @@ class RemoteAudioReadBufferTest {
         assertEquals(375_000L, remoteStartupTargetUs(480_000, 30_000_000))
         assertEquals(750_000L, remoteStartupTargetUs(960_000, 60_000_000))
         assertEquals(1_000_000L, remoteStartupTargetUs(1_920_000, 120_000_000))
-        assertEquals(512_000L, remoteStartupTargetUs(34_560_000, 180_000_000))
-        assertEquals(300_000L, remoteStartupTargetUs(Long.MAX_VALUE, 300_000_000))
+        assertEquals(300_000L, remoteStartupTargetUs(64_000, 4_000_000))
+        assertEquals(1_000_000L, remoteStartupTargetUs(34_560_000, 180_000_000))
+        assertEquals(1_000_000L, remoteStartupTargetUs(Long.MAX_VALUE, 300_000_000))
         assertEquals(1_000_000L, remoteStartupTargetUs(-1, 60_000_000))
         assertEquals(1_000_000L, remoteStartupTargetUs(960_000, Long.MIN_VALUE + 1))
+    }
+
+    @Test
+    fun shortWebDavReadDoesNotApplyToLosslessOrUnknownFiles() {
+        assertEquals(true, hasShortWebDavAudioRead("track.MP3"))
+        assertEquals(false, hasShortWebDavAudioRead("track.wav"))
+        assertEquals(false, hasShortWebDavAudioRead("track.flac"))
+        assertEquals(false, hasShortWebDavAudioRead(null))
     }
 
     @Test
