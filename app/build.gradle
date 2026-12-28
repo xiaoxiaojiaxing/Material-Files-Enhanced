@@ -35,8 +35,8 @@ android {
         // Not supporting the ACCESS_LOCAL_NETWORK runtime permission yet.
         //noinspection OldTargetApi
         targetSdk 36
-        versionCode 22
-        versionName '1.5.3'
+        versionCode 23
+        versionName '1.5.4'
         resValue 'string', 'app_version', versionName + ' (' + versionCode + ')'
         buildConfigField 'String', 'FILE_PROVIDIER_AUTHORITY', 'APPLICATION_ID + ".file_provider"'
         resValue 'string', 'app_provider_authority', applicationId + '.app_provider'
@@ -132,9 +132,8 @@ dependencies {
 
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
-    // Embedded OpenList core (gomobile binding). Rebuild with
-    // build-tools-install/scripts/build_openlist_aar.ps1 when needed.
-    implementation files('libs/openlistlib.aar')
+    // Embedded OpenList core (gomobile binding). See scripts/build_openlist_aar.ps1.
+    implementation files(providers.gradleProperty('openlistAar').getOrElse('libs/openlistlib.aar'))
 
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 

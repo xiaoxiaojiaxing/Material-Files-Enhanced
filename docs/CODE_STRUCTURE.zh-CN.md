@@ -108,6 +108,8 @@ Java NIO2 SPI：每种后端实现 `FileSystemProvider/FileSystem/Path/Directory
 | `admin.go` `common.go` | 管理令牌、日志桥（原绑定层） |
 | `internal/bootstrap/run.go` | **逻辑层精简**：剥离 gin/S3/FTP/SFTP/QUIC/检索/多数据库，仅保留 LoadStorages+TaskManager+回环 WebDAV |
 
+自 v1.5.4 起，`openlistlib/admin.go` 仅为旧版默认内置管理员补齐缺失的 WebDAV 管理位，使经授权的 `PUT` 能进入存储驱动。`OPTIONS` 不再跳过 Basic 认证和用户上下文注入；`server/webdav/webdav.go` 显式设置无正文响应的 HTTP 200，并返回 `DAV` / `Allow` 头。播放器通过 `FileProvider` 打开可定位字节通道后仍要求 `206 Partial Content`。内置阿里云盘开放平台的 Range GET 不再跳往签名下载端，而是复用驱动代理；若上游返回完整 `200`，驱动按请求偏移截取字节，由回环 WebDAV 返回 `206` 和 `Content-Range`。普通下载及其他挂载的策略不变。对于不支持 Range 的上游，较大偏移仍可能增加读取耗时。
+
 ### 3.3 Kotlin 侧（app/.../openlist/）
 | 文件 | 职责 |
 |------|------|
@@ -123,7 +125,7 @@ Java NIO2 SPI：每种后端实现 `FileSystemProvider/FileSystem/Path/Directory
 ## 4. 构建与产物
 
 - **Gradle**：`app/build.gradle` —— minSdk 23 / target 36，abiFilters（当前 arm64-v8a + armeabi-v7a），release 开 R8+资源收缩，proguard 保护 `openlistlib.**`/storage 模型（Parcel 持久化类名不可混淆）。
-- **AAR**：`scripts/build_openlist_aar.ps1`（需 Go 1.27+/NDK/javac）—— `gomobile bind -target=android/arm,android/arm64 -ldflags="-s -w"`，产物不入库（>100MB）。
+- **AAR**：`scripts/build_openlist_aar.ps1` 固定上游 OpenList 提交与 `golang.org/x/mobile` 版本，应用同目录的 `openlist-embedded.patch`（AGPL-3.0 核心源码及测试改动）。脚本用 Go、NDK 和 JDK 生成双 ABI AAR；生成产物不入库。Gradle 默认读取 `app/libs/openlistlib.aar`，也可用 `-PopenlistAar=/path/to/openlistlib.aar` 显式指定。
 - **原生**：`app/src/main/jni/hiddenapi.c`（hidden API 访问）+ CMake，全 ABI 通用。
 
 ---

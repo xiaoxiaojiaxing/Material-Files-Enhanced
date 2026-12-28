@@ -6,12 +6,12 @@
 
 **质感文件增强版** 是 [zhanghai/MaterialFiles](https://github.com/zhanghai/MaterialFiles) 的一个分支。它保留原有的 Material Design 文件管理体验，并增强 WebDAV、FTP、SFTP、SMB 与内置 OpenList 存储支持，提供完整中文界面、OpenList 官方驱动教程，以及本体内置的音频播放能力。
 
-## v1.5.3 更新
+## v1.5.4 更新
 
-- 修复从内置 OpenList 的阿里云盘开放平台挂载复制文件到本地时出现的 HTTP 405 错误。
-- 内置 OpenList 的文件属性查询和写操作保留在本地 WebDAV 端点；读取文件仍可跟随下载跳转，但不会把本地端点的凭据转发给下载服务器。外部 WebDAV 的跳转逻辑不变。
+- 修复通过内置 OpenList 向阿里云盘开放平台挂载上传文件时报 HTTP 403 的问题。升级只为旧版默认内置管理员补齐缺失的 WebDAV 管理权限，不改自定义权限。
+- 修复直接播放该挂载中的音频：回环 WebDAV 在认证后正确响应 `OPTIONS`；由于签名下载端可能忽略字节范围，带 `Range` 的读取改走内置代理。普通下载仍沿用挂载配置。
 
-[版本说明与下载](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.3) · [v1.5.2 播放器更新](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.2)
+[版本说明与下载](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.4) · [v1.5.3 下载复制修复](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.3) · [v1.5.2 播放器更新](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.2)
 
 ## 关于
 
@@ -58,9 +58,13 @@ Material Files 是一款开源的 Material Design Android 文件管理器。它�
 - NDK 30.0.16248370
 - CMake 3.22.1
 - Android minSdk 23（Android 6.0 及以上）
-- OpenList 绑定 `app/libs/openlistlib.aar`。该生成产物未纳入版本控制；全新克隆后需准备兼容的预编译 AAR，或用 Go 和 `gomobile` 从本分支配套的 OpenList 绑定源码构建。
+- Go 1.27.4 和 PowerShell（Windows 可用 `powershell`，Linux/macOS 用 `pwsh`），用于构建内置核心。
 
-在 `local.properties` 中设置 `sdk.dir`，然后运行：
+设置 `JAVA_HOME`、`ANDROID_HOME`，并在 `local.properties` 中指定 `sdk.dir`。在仓库根目录执行 `pwsh -File scripts/build_openlist_aar.ps1 -Test`（Windows 也可用 `powershell -File scripts/build_openlist_aar.ps1 -Test`）。脚本检出固定的 OpenList 上游源码，应用 [`scripts/openlist-embedded.patch`](scripts/openlist-embedded.patch)，生成双 ABI 的 `app/libs/openlistlib.aar`。脚本不覆盖已有源码目录或 AAR；如需重新生成，可用 `-CoreDir` 和 `-Output` 指定新路径。使用其他 AAR 路径时，向 Gradle 传入 `-PopenlistAar=/path/to/openlistlib.aar`。
+
+Android 源码采用 [GPL-3.0](LICENSE)，内置 OpenList 核心及其补丁保留[上游 AGPL-3.0 许可](https://github.com/OpenListTeam/OpenList/blob/0497ee853853eff5fc0ada9f21684a990887de83/LICENSE)。
+
+然后运行：
 
 ```bash
 ./gradlew assembleDebug

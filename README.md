@@ -6,12 +6,12 @@
 
 **质感文件增强版** (Material Files Enhanced) is a fork of [zhanghai/MaterialFiles](https://github.com/zhanghai/MaterialFiles). It keeps the original Material Design file manager and enhances redirect-aware network storage (WebDAV, FTP, SFTP, SMB), built-in OpenList storage, a fully localized Chinese UI, official OpenList setup guides, and native audio playback.
 
-## What's new in v1.5.3
+## What's new in v1.5.4
 
-- Fixed HTTP 405 when copying a file from an embedded OpenList Aliyun Drive Open mount to local storage.
-- WebDAV metadata and write requests stay on the embedded endpoint. File downloads can still follow redirects without sending loopback credentials to the download server. External WebDAV redirect handling is unchanged.
+- Fixed HTTP 403 when uploading files to an Aliyun Drive Open mount through built-in OpenList. The upgrade restores the missing WebDAV management permission only for the legacy default embedded administrator; custom permissions are unchanged.
+- Fixed direct audio playback from that mount: authenticated WebDAV `OPTIONS` now returns a valid response, and byte-range reads use the embedded proxy because the signed download endpoint can return the full file instead of a partial response. Ordinary downloads retain their configured policy.
 
-[Release notes and downloads](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.3) · [v1.5.2 player improvements](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.2)
+[Release notes and downloads](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.4) · [v1.5.3 download/copy fix](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.3) · [v1.5.2 player improvements](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.2)
 
 ## About
 
@@ -58,9 +58,13 @@ Requirements:
 - NDK 30.0.16248370
 - CMake 3.22.1
 - Android minSdk 23 (Android 6.0+)
-- OpenList binding at `app/libs/openlistlib.aar`. This generated dependency is not included in a fresh checkout; provide a compatible prebuilt AAR or build it from the fork's OpenList binding source with Go and `gomobile`.
+- Go 1.27.4 and PowerShell (`powershell` on Windows or `pwsh` on Linux/macOS) to build the embedded core.
 
-Set `sdk.dir` in `local.properties`, then run:
+Set `JAVA_HOME`, `ANDROID_HOME` and `sdk.dir` in `local.properties` as appropriate. From the repository root, run `pwsh -File scripts/build_openlist_aar.ps1 -Test` (or `powershell -File scripts/build_openlist_aar.ps1 -Test` on Windows). The script checks out the pinned OpenList source, applies [`scripts/openlist-embedded.patch`](scripts/openlist-embedded.patch), and writes a dual-ABI `app/libs/openlistlib.aar`. It does not overwrite an existing source directory or AAR; use `-CoreDir` and `-Output` to select new paths if needed. If using a different AAR path, pass `-PopenlistAar=/path/to/openlistlib.aar` to Gradle.
+
+The Android code is covered by [GPL-3.0](LICENSE). The embedded OpenList core and its patch retain the [upstream AGPL-3.0 license](https://github.com/OpenListTeam/OpenList/blob/0497ee853853eff5fc0ada9f21684a990887de83/LICENSE).
+
+Then run:
 
 ```bash
 ./gradlew assembleDebug

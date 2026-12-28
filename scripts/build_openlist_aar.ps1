@@ -1,29 +1,66 @@
-$ErrorActionPreference = "Continue"
-$root = "C:\Users\WINPC\WorkBuddy\2026-11-30-19-47-07"
-$env:GOROOT = "$root\build-tools-install\go"
-$env:GOPATH = "$root\build-tools-install\gopath"
-$env:ANDROID_HOME = "$root\build-tools-install\android-sdk"
-$env:ANDROID_NDK_HOME = "$env:ANDROID_HOME\ndk\30.0.16248370"
-$env:JAVA_HOME = "$root\build-tools-install\jdk21\jdk-21.0.13.1+2"
-$env:Path = "$env:GOROOT\bin;$env:GOPATH\bin;$env:JAVA_HOME\bin;" + $env:Path
-$env:GOPROXY = "https://goproxy.cn,direct"
-$env:GOFLAGS = "-trimpath"
+param(
+    [string]$CoreDir = (Join-Path $PSScriptRoot '../build/openlist-core-src'),
+    [string]$Output = (Join-Path $PSScriptRoot '../app/libs/openlistlib.aar'),
+    [string]$Upstream = 'https://github.com/OpenListTeam/OpenList.git',
+    [switch]$Test
+)
 
-Write-Output "=== go version ==="
-go version
-Write-Output "=== add x/mobile dependency ==="
-Set-Location "$root\openlist-core-src"
-go get -tool golang.org/x/mobile/cmd/gobind 2>&1 | Select-Object -Last 3
-Write-Output "get_tool_exit=$LASTEXITCODE"
-go get golang.org/x/mobile/bind 2>&1 | Select-Object -Last 3
-Write-Output "get_bind_exit=$LASTEXITCODE"
-go mod tidy 2>&1 | Select-Object -Last 3
-Write-Output "tidy_exit=$LASTEXITCODE"
-Select-String -Path go.mod -Pattern "golang.org/x/mobile" | Select-Object -First 3
-Write-Output "=== gomobile bind (all ABIs) ==="
-Set-Location "$root\openlist-core-src\openlistlib"
-gomobile bind -androidapi 23 -target="android/arm,android/arm64" -ldflags="-s -w" -o "$root\openlistlib.aar" . 2>&1 | Select-Object -Last 15
-Write-Output "bind_exit=$LASTEXITCODE"
-if (Test-Path "$root\openlistlib.aar") {
-    Write-Output ("aar_size_MB=" + [math]::Round((Get-Item "$root\openlistlib.aar").Length / 1MB, 1))
+$ErrorActionPreference = 'Stop'
+$upstreamCommit = '0497ee853853eff5fc0ada9f21684a990887de83'
+$mobileVersion = 'v0.0.0-20261202152028-1141fba19917'
+$patch = Join-Path $PSScriptRoot 'openlist-embedded.patch'
+$CoreDir = [IO.Path]::GetFullPath($CoreDir)
+$Output = [IO.Path]::GetFullPath($Output)
+
+function Invoke-Checked {
+    param([string]$Executable, [string[]]$ArgumentList)
+    & $Executable @ArgumentList
+    if ($LASTEXITCODE -ne 0) {
+        throw "$Executable exited with code $LASTEXITCODE"
+    }
+}
+
+if (Test-Path -LiteralPath $CoreDir) {
+    throw "Core directory already exists: $CoreDir. Choose a new -CoreDir; no existing files are overwritten."
+}
+if (Test-Path -LiteralPath $Output) {
+    throw "AAR already exists: $Output. Choose a new -Output; no existing AAR is overwritten."
+}
+if (-not $env:ANDROID_HOME -or -not $env:JAVA_HOME) {
+    throw 'Set ANDROID_HOME and JAVA_HOME before building the core.'
+}
+$env:ANDROID_NDK_HOME = Join-Path $env:ANDROID_HOME 'ndk/30.0.16248370'
+if (-not (Test-Path -LiteralPath $env:ANDROID_NDK_HOME -PathType Container)) {
+    throw "Install NDK 30.0.16248370 under ANDROID_HOME: $env:ANDROID_NDK_HOME"
+}
+$env:Path = (Join-Path $env:JAVA_HOME 'bin') + [IO.Path]::PathSeparator + $env:Path
+$env:GOFLAGS = '-trimpath -mod=readonly'
+
+New-Item -ItemType Directory -Path $CoreDir -Force | Out-Null
+New-Item -ItemType Directory -Path (Split-Path -Parent $Output) -Force | Out-Null
+Invoke-Checked git @('-C', $CoreDir, 'init', '--quiet')
+Invoke-Checked git @('-C', $CoreDir, 'config', 'core.autocrlf', 'false')
+Invoke-Checked git @('-C', $CoreDir, 'fetch', '--no-tags', '--depth=1', $Upstream, $upstreamCommit)
+Invoke-Checked git @('-C', $CoreDir, 'checkout', '--quiet', '--detach', $upstreamCommit)
+Invoke-Checked git @('-C', $CoreDir, 'apply', '--check', $patch)
+Invoke-Checked git @('-C', $CoreDir, 'apply', $patch)
+
+Push-Location $CoreDir
+try {
+    $toolBin = Join-Path $CoreDir '.android-build-tools'
+    $oldGoBin = $env:GOBIN
+    $env:GOBIN = $toolBin
+    try {
+        Invoke-Checked go @('install', "golang.org/x/mobile/cmd/gomobile@$mobileVersion", "golang.org/x/mobile/cmd/gobind@$mobileVersion")
+    } finally {
+        $env:GOBIN = $oldGoBin
+    }
+    $env:Path = $toolBin + [IO.Path]::PathSeparator + $env:Path
+    if ($Test) {
+        Invoke-Checked go @('test', '-short', './openlistlib', './internal/bootstrap', './server/webdav', './drivers/aliyundrive_open')
+    }
+    Invoke-Checked gomobile @('bind', '-androidapi', '23', '-target=android/arm,android/arm64', '-ldflags=-s -w', '-o', $Output, './openlistlib')
+    Get-FileHash -Algorithm SHA256 -LiteralPath $Output
+} finally {
+    Pop-Location
 }
