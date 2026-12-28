@@ -1,43 +1,16 @@
-# 质感文件增强版 (Material Files Enhanced)
+# Material Files Enhanced (质感文件增强版)
 
 [中文版](README_zh-CN.md)
 
-[![Release](https://img.shields.io/github/v/release/xiaoxiaojiaxing/MaterialFiles)](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases) [![License](https://img.shields.io/github/license/zhanghai/MaterialFiles?color=blue)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/xiaoxiaojiaxing/Material-Files-Enhanced)](https://github.com/xiaoxiaojiaxing/Material-Files-Enhanced/releases) [![License](https://img.shields.io/github/license/zhanghai/MaterialFiles?color=blue)](LICENSE)
 
-**质感文件增强版** (Material Files Enhanced) is a fork of [zhanghai/MaterialFiles](https://github.com/zhanghai/MaterialFiles). It keeps the original Material Design file manager and enhances redirect-aware network storage (WebDAV, FTP, SFTP, SMB), built-in OpenList storage, a fully localized Chinese UI, official OpenList setup guides, and native audio playback.
-
-## What's new in v1.5.8
-
-- Remote audio adapts its initial playout buffer to file size and track duration (0.3–1 second of playable audio, not a network wait limit). High average data rates or unknown sizes/durations keep the existing threshold; local playback and stall recovery keep their existing behavior.
-- WebDAV/OpenList MP3 starts reading with a 128 KiB range and grows sequential ranges up to the existing 1 MiB limit. Other formats keep their existing read range. No disk audio cache or larger buffer allocation is required.
-
-## What's new in v1.5.7
-
-- Fixed remote thumbnail reads incorrectly reporting file changes and reloading the directory. Thumbnail fetch and decode run in the background with at most two remote list requests at a time (one for embedded OpenList). Failed thumbnails temporarily keep the file-type icon instead of retrying on every rebind.
-
-[Release notes and downloads](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.7)
-
-## What's new in v1.5.6
-
-- Fixed a crash when turning off Material Design 3. The mini player and landscape player now resolve their colors in both the classic and Material 3 themes.
-
-[Release notes and downloads](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.6)
-
-## What's new in v1.5.5
-
-- Remote audio now uses a separate streaming path with a 256 KiB read-ahead window per open stream and no on-disk cache. Media3 keeps a 15–45 second streaming buffer, subject to its audio byte target. Local playback is unchanged.
-- Remote cover art and track tags come from Media3's playback stream. The player, mini player and queue no longer open extra remote streams for cosmetic metadata; unplayed remote queue entries show their file names.
-- WebDAV, FTP, SFTP and SMB audio use their existing read-only file channels directly. Read-only WebDAV opens no longer probe write capabilities; closing the source releases its channel and read window, with best-effort cancellation of in-flight reads. The original file URI is retained for artwork, lyrics and favorites.
-- WebDAV range reads reject responses with invalid or mismatched `Content-Range`. HTTP `416` counts as end of file only when it confirms that the requested offset is at or beyond the file length. Embedded OpenList reports temporary read-capacity exhaustion as `503`, not as end of file. For that response, the app can retry the same range up to twice after a short server-specified delay. Canceling a WebDAV range read also cancels the active HTTP request or retry wait. Remote audio format detection retries once if it fails before receiving any bytes.
-- Remote lyrics use a bounded sequential read, separate from playback seeks. Same-name LRC takes priority over embedded lyrics, and switching tracks discards the previous lyrics request.
-
-[Release notes and downloads](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.5) · [v1.5.4 Aliyun upload and playback fixes](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.4) · [v1.5.3 download/copy fix](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.3)
+**Material Files Enhanced** is based on [Material Files by Hai Zhang (zhanghai/MaterialFiles)](https://github.com/zhanghai/MaterialFiles). It began as a fork of the upstream project and is maintained separately. It retains the original Material Design file manager and adds enhanced network storage (WebDAV, FTP, SFTP and SMB), built-in OpenList, Chinese localization and a built-in audio player.
 
 ## About
 
 Material Files is an open source Material Design file manager for Android. It manages local files, root-access files, archives and network storages with a clean, consistent interface.
 
-This enhanced fork adds three major capabilities:
+This project adds three major capabilities:
 
 1. **Redirect-aware network storage**: when a configured hostname redirects to another address, the app resolves the redirect and connects to the effective host instead of failing.
 2. **Built-in OpenList storage**: the [OpenList](https://github.com/OpenListTeam/OpenList) core is embedded in the app, so supported storage drivers can be added directly and browsed like local directories.
@@ -64,9 +37,9 @@ This enhanced fork adds three major capabilities:
 
 ### Stable package
 
-Download the APK matching your device CPU architecture (arm64-v8a or armeabi-v7a) from the [Releases page](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases) and install it on an Android device. When installing outside a store, allow installation from unknown sources for the installer you use.
+Download the APK matching your device CPU architecture (arm64-v8a or armeabi-v7a) from the [Releases page](https://github.com/xiaoxiaojiaxing/Material-Files-Enhanced/releases) and install it on an Android device. When installing outside a store, allow installation from unknown sources for the installer you use.
 
-The upstream project is also available on [Google Play](https://play.google.com/store/apps/details?id=me.zhanghai.android.files) and [F-Droid](https://f-droid.org/packages/me.zhanghai.android.files). Those builds do not contain this fork's redirect changes.
+The upstream project is also available on [Google Play](https://play.google.com/store/apps/details?id=me.zhanghai.android.files) and [F-Droid](https://f-droid.org/packages/me.zhanghai.android.files). Those builds do not contain the enhancements described here.
 
 ### Build from source
 
@@ -124,7 +97,7 @@ Run unit tests with:
 
 - FTP, SFTP and SMB do not have native HTTP-style redirects. Their redirect support relies on an HTTP(S) front end on the same hostname.
 - Authentication credentials are sent to the redirect target host. Only configure storages you trust.
-- SMB DFS referrals are not implemented by this fork.
+- SMB DFS referrals are not implemented by this project.
 
 ## Contributing
 

@@ -838,7 +838,7 @@
 
     <string name="about_title">About</string>
     <string name="about_version_title">Version</string>
-    <string name="about_enhanced_summary">Manage local and network files with WebDAV, FTP, SFTP, SMB and built-in OpenList. The built-in audio player supports same-folder queues, background playback and timed lyrics from embedded tags or same-name LRC files.\n\nv1.5.8 starts remote audio with an adaptive buffer based on file size and duration. WebDAV MP3 starts with a smaller read range, then grows it as playback continues.</string>
+    <string name="about_enhanced_summary">Material Files Enhanced began as a fork of Hai Zhang’s open-source Material Files project (zhanghai/MaterialFiles) and is maintained separately. It supports local and network files, built-in OpenList, and an audio player with background playback and timed lyrics.</string>
     <string name="about_github_title">View on GitHub</string>
     <string name="about_licenses_title">Licenses</string>
     <string name="about_privacy_policy_title">Privacy policy</string>

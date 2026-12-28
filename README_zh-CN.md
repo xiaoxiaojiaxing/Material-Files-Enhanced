@@ -1,43 +1,16 @@
-# 质感文件增强版
+# 质感文件增强版（Material Files Enhanced）
 
 [English](README.md)
 
-[![Release](https://img.shields.io/github/v/release/xiaoxiaojiaxing/MaterialFiles)](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases) [![License](https://img.shields.io/github/license/zhanghai/MaterialFiles?color=blue)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/xiaoxiaojiaxing/Material-Files-Enhanced)](https://github.com/xiaoxiaojiaxing/Material-Files-Enhanced/releases) [![License](https://img.shields.io/github/license/zhanghai/MaterialFiles?color=blue)](LICENSE)
 
-**质感文件增强版** 是 [zhanghai/MaterialFiles](https://github.com/zhanghai/MaterialFiles) 的一个分支。它保留原有的 Material Design 文件管理体验，并增强 WebDAV、FTP、SFTP、SMB 与内置 OpenList 存储支持，提供完整中文界面、OpenList 官方驱动教程，以及本体内置的音频播放能力。
-
-## v1.5.8 更新
-
-- 非本机音频按文件大小和时长动态调整起播门槛（0.3–1 秒的可播放音频，不是网络等待上限）。平均数据率较高、大小或时长未知时沿用原门槛；本机音频和播放中卡顿后的恢复策略不变。
-- WebDAV／内置 OpenList 的 MP3 从 128 KiB 的范围开始读取，随后按需扩大到既有的 1 MiB 上限；其他格式保持原分段策略。不会写入磁盘音频缓存，也不扩大缓冲内存上限。
-
-## v1.5.7 更新
-
-- 修复读取远程缩略图后误报文件修改、导致目录反复加载的问题。列表缩略图在后台读取和解码，远端同时最多两项，内置 OpenList 最多一项；失败时暂时保留文件类型图标，不在每次重新绑定行时立即重试。
-
-[版本说明与下载](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.7)
-
-## v1.5.6 更新
-
-- 修复关闭「质感设计 3」后闪退的问题。迷你播放条及横屏播放页在经典主题和质感设计 3 中分别使用对应的主题颜色。
-
-[版本说明与下载](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.6)
-
-## v1.5.5 更新
-
-- 非本机音频启用独立流式播放：每个打开的数据源最多使用 256 KiB 的额外读取缓冲，不写磁盘缓存，也不整首下载。Media3 使用 15–45 秒流式缓冲阈值，并受其音频字节目标限制；本机播放不变。
-- 远端曲目的封面、标题和艺术家复用 Media3 从播放流提取的元数据，不再为播放页、迷你播放条和队列重复请求文件。队列尚未播放的远端曲目先显示文件名。
-- WebDAV、FTP、SFTP 和 SMB 音频直接使用已有只读文件通道，避免本应用代理描述符串行读取；只读 WebDAV 不再探测写入能力。关闭数据源时释放通道与缓冲，并尽力取消在途读取。歌词、封面和收藏仍使用原文件 URI。
-- WebDAV 范围读取会拒绝无效或不匹配的 `Content-Range`；只有 HTTP `416` 明确证实请求偏移已到达或超出文件末尾，才视为正常读完。内置 OpenList 读取并发名额暂时耗尽时返回 `503`，不再误报文件尾；应用可以按服务端给出的短暂等待时间重试同一范围，最多两次。取消 WebDAV 范围读取会取消当前 HTTP 请求或重试等待。远端音频在尚未收到字节时若格式探测失败，会重试一次。
-- 远端歌词使用有上限的顺序读取，不依赖播放定位；同名 LRC 优先于内嵌歌词，切歌时取消上一首的歌词读取任务。
-
-[版本说明与下载](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.5) · [v1.5.4 阿里云盘上传与播放修复](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.4) · [v1.5.3 下载复制修复](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.3)
+**质感文件增强版（Material Files Enhanced）** 源自 Hai Zhang 的开源项目 [Material Files（zhanghai/MaterialFiles）](https://github.com/zhanghai/MaterialFiles)。本项目最初复刻自该仓库，由增强版维护者单独维护，保留原有的 Material Design 文件管理体验，并提供网络存储增强、内置 OpenList、中文界面与内置音频播放。
 
 ## 关于
 
 Material Files 是一款开源的 Material Design Android 文件管理器。它以简洁、一致的界面管理本地文件、Root 权限文件、压缩包和网络存储。
 
-本增强分支带来三项主要能力：
+本项目提供三项主要增强能力：
 
 1. **重定向感知的网络存储**：当配置的主机名只是转发到另一个地址的前端时，应用会解析重定向并连接到实际生效的主机，而不是直接失败。这对于位于域名前端或重定向服务之后的自托管服务尤其有用。
 2. **内置 OpenList 存储**：应用内嵌 [OpenList](https://github.com/OpenListTeam/OpenList) 核心，支持的驱动可直接从“添加存储空间”对话框配置，并像本地目录一样浏览。
@@ -64,9 +37,9 @@ Material Files 是一款开源的 Material Design Android 文件管理器。它�
 
 ### 稳定安装包
 
-从 [Releases 页面](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases) 下载与你设备 CPU 架构对应的 APK（arm64-v8a 或 armeabi-v7a），并安装到 Android 设备。在应用商店之外安装时，请为所用安装器允许安装未知来源应用。
+从 [Releases 页面](https://github.com/xiaoxiaojiaxing/Material-Files-Enhanced/releases) 下载与你设备 CPU 架构对应的 APK（arm64-v8a 或 armeabi-v7a），并安装到 Android 设备。在应用商店之外安装时，请为所用安装器允许安装未知来源应用。
 
-上游项目也发布于 [Google Play](https://play.google.com/store/apps/details?id=me.zhanghai.android.files) 和 [F-Droid](https://f-droid.org/packages/me.zhanghai.android.files)。这些构建不包含本分支的重定向改动。
+上游项目也发布于 [Google Play](https://play.google.com/store/apps/details?id=me.zhanghai.android.files) 和 [F-Droid](https://f-droid.org/packages/me.zhanghai.android.files)。上游安装包不包含本项目的增强功能。
 
 ### 从源代码构建
 
@@ -124,7 +97,7 @@ Android 源码采用 [GPL-3.0](LICENSE)，内置 OpenList 核心及其补丁保�
 
 - FTP、SFTP 和 SMB 没有原生的 HTTP 式重定向。它们的重定向支持依赖同一主机名上的 HTTP(S) 前端。
 - 认证凭据会被发送到重定向目标主机。请只配置你信任的存储。
-- 本分支未实现 SMB DFS 引用。
+- 本项目未实现 SMB DFS 引用。
 
 ## 贡献
 
