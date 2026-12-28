@@ -268,6 +268,7 @@
     <string name="audio_player_title">音频播放器</string>
     <string name="audio_player_unknown_artist">未知艺术家</string>
     <string name="audio_player_play_pause">播放或暂停</string>
+    <string name="audio_player_stop">停止播放</string>
     <string name="audio_player_previous">上一首</string>
     <string name="audio_player_next">下一首</string>
     <string name="audio_player_rewind">后退 15 秒</string>
@@ -678,7 +679,7 @@
 
     <string name="about_title">关于</string>
     <string name="about_version_title">版本</string>
-    <string name="about_enhanced_summary">质感文件增强版最初复刻自 Hai Zhang 的开源项目 Material Files（zhanghai/MaterialFiles），由增强版维护者单独维护。支持本地文件、网络存储和内置 OpenList；内置播放器支持后台播放及时间轴歌词。</string>
+    <string name="about_enhanced_summary">质感文件增强版最初复刻自 Hai Zhang 的开源项目 Material Files（zhanghai/MaterialFiles），由增强版维护者单独维护。支持本地文件、网络存储和内置 OpenList；内置播放器支持后台播放、时间轴歌词，并提供独立的暂停和停止操作。</string>
     <string name="about_github_title">在 GitHub 上查看</string>
     <string name="about_licenses_title">许可证</string>
     <string name="about_privacy_policy_title">隐私权政策</string>

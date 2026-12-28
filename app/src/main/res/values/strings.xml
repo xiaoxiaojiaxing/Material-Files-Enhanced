@@ -300,6 +300,7 @@
     <string name="audio_player_title">Audio player</string>
     <string name="audio_player_unknown_artist">Unknown artist</string>
     <string name="audio_player_play_pause">Play or pause</string>
+    <string name="audio_player_stop">Stop playback</string>
     <string name="audio_player_previous">Previous track</string>
     <string name="audio_player_next">Next track</string>
     <string name="audio_player_rewind">Rewind 15 seconds</string>
@@ -838,7 +839,7 @@
 
     <string name="about_title">About</string>
     <string name="about_version_title">Version</string>
-    <string name="about_enhanced_summary">Material Files Enhanced began as a fork of Hai Zhang’s open-source Material Files project (zhanghai/MaterialFiles) and is maintained separately. It supports local and network files, built-in OpenList, and an audio player with background playback and timed lyrics.</string>
+    <string name="about_enhanced_summary">Material Files Enhanced began as a fork of Hai Zhang’s open-source Material Files project (zhanghai/MaterialFiles) and is maintained separately. It supports local and network files, built-in OpenList, and an audio player with background playback, timed lyrics, and separate pause and stop controls.</string>
     <string name="about_github_title">View on GitHub</string>
     <string name="about_licenses_title">Licenses</string>
     <string name="about_privacy_policy_title">Privacy policy</string>

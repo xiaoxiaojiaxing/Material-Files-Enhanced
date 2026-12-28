@@ -24,29 +24,33 @@
         android:elevation="@dimen/sd_open_elevation"
         android:fitsSystemWindows="true">
 
-        <!-- 迷你播放控件与加号 FAB 同一水平轴线（gravity=center_vertical），线性排列互不重叠 -->
-        <LinearLayout
-            android:layout_width="wrap_content"
+        <FrameLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="end|bottom"
+            android:layout_gravity="bottom"
             android:layout_margin="@dimen/screen_edge_margin_minus_16dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:clipChildren="false"
+            android:clipToPadding="false">
 
+            <!-- FAB is 56dp with a 16dp inset; the 48dp card shares its center line. -->
             <FrameLayout
                 android:id="@+id/miniPlayerContainer"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="8dp"
+                android:layout_gravity="end|bottom"
+                android:layout_marginStart="16dp"
+                android:layout_marginEnd="80dp"
+                android:layout_marginBottom="20dp"
                 android:elevation="6dp" />
 
             <me.zhanghai.android.files.ui.ThemedSpeedDialView
                 android:id="@+id/speedDialView"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_gravity="end|bottom"
                 app:sdMainFabAnimationRotateAngle="135"
                 app:sdMainFabClosedSrc="@drawable/add_icon_white_24dp"
                 app:sdOverlayLayout="@id/speedDialOverlayLayout" />
-        </LinearLayout>
+        </FrameLayout>
     </FrameLayout>
 </merge>

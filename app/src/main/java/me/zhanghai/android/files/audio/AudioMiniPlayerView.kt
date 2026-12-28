@@ -98,9 +98,10 @@ class AudioMiniPlayerView @JvmOverloads constructor(
 
     private fun bind() {
         val player = controller
-        val hasQueue = player != null && player.mediaItemCount > 0
-        isVisible = hasQueue
-        if (!hasQueue) {
+        val showPlayer = player != null && player.mediaItemCount > 0 &&
+            player.playbackState != Player.STATE_IDLE
+        isVisible = showPlayer
+        if (!showPlayer) {
             loadCover(null, null)
             return
         }

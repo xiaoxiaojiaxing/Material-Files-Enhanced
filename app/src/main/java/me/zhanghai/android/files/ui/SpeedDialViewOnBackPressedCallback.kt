@@ -9,7 +9,8 @@ import androidx.activity.OnBackPressedCallback
 import com.leinardi.android.speeddial.SpeedDialView
 
 class SpeedDialViewOnBackPressedCallback(
-    private val speedDialView: SpeedDialView
+    private val speedDialView: SpeedDialView,
+    onToggle: (Boolean) -> Unit = {}
 ) : OnBackPressedCallback(speedDialView.isOpen) {
     init {
         speedDialView.setOnChangeListener(
@@ -17,7 +18,8 @@ class SpeedDialViewOnBackPressedCallback(
                 override fun onMainActionSelected(): Boolean = false
 
                 override fun onToggleChanged(isOpen: Boolean) {
-                    isEnabled = speedDialView.isOpen
+                    isEnabled = isOpen
+                    onToggle(isOpen)
                 }
             }
         )

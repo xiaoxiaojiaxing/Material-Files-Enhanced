@@ -85,6 +85,8 @@ Java NIO2 SPI：每种后端实现 `FileSystemProvider/FileSystem/Path/Directory
 
 ### 2.6 audio/（本地与远端音频）
 
+文件列表的迷你播放条与新增菜单分别测量并贴近底部。展开菜单时隐藏迷你条容器而不解绑媒体控制器；菜单关闭后，播放或暂停中的队列可继续显示。`AudioPlayerActivity` 的停止按钮执行暂停、停止和回到当前曲目起点，取消睡眠定时，保留队列；停止后的 `STATE_IDLE` 隐藏迷你条，在播放页重新播放时会先调用 `prepare()`。横屏工具栏将停止、收藏和清空队列放在同一行。
+
 `AdaptiveAudioLoadControl` 使用列表中已有的文件大小和 Media3 解封装后得到的时长，不为起播另开元数据探测。平均数据率不高于 64 KiB/s 时，初次起播阈值取曲目时长的 1/80，限制在 0.3–1 秒；较高数据率或时长/大小未知时沿用 1 秒。判定考虑播放速度，真正的再缓冲仍用原 3 秒恢复策略，本机和直播交给 Media3 默认规则。WebDAV 播放 MP3 的专用只读通道首段为 128 KiB，随后逐步增至 1 MiB；其他格式及一般文件读取不改分段策略。
 
 迷你播放条和横屏播放页通过 `colorAudioMiniPlayerSurface`、`colorAudioPlayerDivider` 取得卡片背景和分隔线颜色。经典 Material Components 与 Material 3 各自在基础主题中提供映射，避免关闭「质感设计 3」重建界面时解析到未定义的 Material 3 色彩属性。

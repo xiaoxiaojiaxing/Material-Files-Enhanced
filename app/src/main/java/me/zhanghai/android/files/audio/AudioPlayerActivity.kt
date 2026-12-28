@@ -131,6 +131,7 @@ class AudioPlayerActivity : AppActivity() {
         binding.queue.layoutManager = LinearLayoutManager(this)
         binding.queue.adapter = queueAdapter
         binding.playPause.setOnClickListener { togglePlayPause() }
+        binding.stopPlayback.setOnClickListener { stopPlayback() }
         binding.previous.setOnClickListener { controller?.seekToPreviousMediaItem() }
         binding.next.setOnClickListener { controller?.seekToNextMediaItem() }
         binding.rewind.setOnClickListener { controller?.seekBack() }
@@ -185,11 +186,28 @@ class AudioPlayerActivity : AppActivity() {
 
     private fun togglePlayPause() {
         val player = controller ?: return
-        if (player.isPlaying) {
+        if (player.mediaItemCount == 0) return
+        if (player.playWhenReady && player.playbackState != Player.STATE_ENDED) {
             player.pause()
         } else {
-            player.play()
+            startPlayback(player)
         }
+        updatePlayer()
+    }
+
+    private fun startPlayback(player: Player) {
+        if (player.playbackState == Player.STATE_IDLE) player.prepare()
+        if (player.playbackState == Player.STATE_ENDED) player.seekToDefaultPosition()
+        player.play()
+    }
+
+    private fun stopPlayback() {
+        val player = controller ?: return
+        if (player.mediaItemCount == 0) return
+        player.pause()
+        player.stop()
+        player.seekToDefaultPosition()
+        AudioPlaybackService.setSleepTimerMinutes(this, null)
         updatePlayer()
     }
 
@@ -307,8 +325,12 @@ class AudioPlayerActivity : AppActivity() {
             metadata.albumTitle?.toString()?.takeIf { it.isNotBlank() },
             tag?.album
         ).distinct().joinToString(" · ").ifEmpty { getString(R.string.audio_player_unknown_artist) }
+        binding.stopPlayback.isEnabled = current.mediaItemCount > 0 &&
+            current.playbackState != Player.STATE_IDLE
+        binding.stopPlayback.alpha = if (binding.stopPlayback.isEnabled) 1f else 0.4f
         binding.playPause.setImageResource(
-            if (current.isPlaying) R.drawable.player_icon_pause_24dp
+            if (current.playWhenReady && current.playbackState != Player.STATE_ENDED &&
+                current.playbackState != Player.STATE_IDLE) R.drawable.player_icon_pause_24dp
             else R.drawable.player_icon_play_24dp
         )
         binding.shuffle.alpha = if (current.shuffleModeEnabled) 1f else 0.4f
@@ -680,8 +702,10 @@ class AudioPlayerActivity : AppActivity() {
             }
             holder.binding.root.setOnClickListener {
                 controller?.let {
-                    it.seekToDefaultPosition(position)
-                    it.play()
+                    val index = holder.bindingAdapterPosition
+                    if (index == RecyclerView.NO_POSITION) return@let
+                    it.seekToDefaultPosition(index)
+                    startPlayback(it)
                 }
             }
             // 长按移除该曲目（留声机队列管理）

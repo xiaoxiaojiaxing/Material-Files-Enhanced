@@ -283,7 +283,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 }
         )
         addOnBackPressedCallback(overlayActionMode.onBackPressedCallback)
-        addOnBackPressedCallback(SpeedDialViewOnBackPressedCallback(binding.speedDialView))
+        miniContainer?.isVisible = !binding.speedDialView.isOpen
+        addOnBackPressedCallback(SpeedDialViewOnBackPressedCallback(binding.speedDialView) { isOpen ->
+            miniContainer?.isVisible = !isOpen
+        })
         binding.drawerLayout?.let {
             addOnBackPressedCallback(DrawerLayoutOnBackPressedCallback(it))
         }
