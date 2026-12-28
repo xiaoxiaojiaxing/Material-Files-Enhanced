@@ -40,7 +40,7 @@ fun DavResource.getRangeCompat(
     offset: Long,
     size: Int,
     headers: Headers?
-): InputStream =
+): InputStream? =
     followRedirects {
         val request = Request.Builder().get().url(location)
         if (headers != null) {
@@ -52,14 +52,48 @@ fun DavResource.getRangeCompat(
         httpClient.newCall(request.build()).execute()
     }.let { response ->
         try {
+            val range = response.header("Content-Range")
+            // The embedded DAV server can also use 416 for an upstream open error.
+            // Only an explicit unsatisfied range at/past a known end is EOF.
+            if (response.code == HTTP_RANGE_NOT_SATISFIABLE && isRangeAtEof(range, offset)) {
+                response.close()
+                return@let null
+            }
             checkStatus(response)
             if (response.code != HttpURLConnection.HTTP_PARTIAL) throw HttpException(response)
-            response.body?.byteStream() ?: throw IOException("Missing byte-range response body")
+            val body = response.body ?: throw IOException("Missing byte-range response body")
+            val rangeLength = validatePartialRange(range, offset, size)
+            if (body.contentLength() >= 0L && body.contentLength() != rangeLength) {
+                throw IOException("WebDAV byte-range body length does not match Content-Range")
+            }
+            body.byteStream()
         } catch (e: Exception) {
             response.close()
             throw e
         }
     }
+
+private const val HTTP_RANGE_NOT_SATISFIABLE = 416
+private val UNSATISFIED_RANGE = Regex("bytes\\s+\\*/(\\d+)", RegexOption.IGNORE_CASE)
+private val PARTIAL_RANGE = Regex("bytes\\s+(\\d+)-(\\d+)/(\\d+|\\*)", RegexOption.IGNORE_CASE)
+
+internal fun isRangeAtEof(contentRange: String?, offset: Long): Boolean =
+    UNSATISFIED_RANGE.matchEntire(contentRange?.trim().orEmpty())?.groupValues?.get(1)
+        ?.toLongOrNull()?.let { offset >= it } == true
+
+internal fun validatePartialRange(contentRange: String?, offset: Long, size: Int): Long {
+    val match = PARTIAL_RANGE.matchEntire(contentRange?.trim().orEmpty())
+        ?: throw IOException("Missing or invalid WebDAV Content-Range")
+    val (startText, endText, totalText) = match.destructured
+    val start = startText.toLongOrNull()
+    val end = endText.toLongOrNull()
+    val total = totalText.toLongOrNull()
+    if (size <= 0 || offset < 0L || start != offset || end == null || end < offset ||
+        end - offset >= size || (totalText != "*" && (total == null || total <= end))) {
+        throw IOException("WebDAV Content-Range does not match requested bytes")
+    }
+    return end - offset + 1L
+}
 
 // This doesn't follow redirects since the request body is one-shot anyway.
 @Throws(DavException::class, IOException::class)

@@ -10,6 +10,7 @@
 
 - 非本机音频启用独立流式播放：每个打开的数据源最多使用 256 KiB 的额外读取缓冲，不写磁盘缓存，也不整首下载。Media3 使用 15–45 秒流式缓冲阈值，并受其音频字节目标限制；本机播放不变。
 - WebDAV、FTP、SFTP 和 SMB 音频直接使用已有只读文件通道，避免本应用代理描述符串行读取；只读 WebDAV 不再探测写入能力。关闭数据源时释放通道与缓冲，并尽力取消在途读取。歌词、封面和收藏仍使用原文件 URI。
+- WebDAV 范围读取会拒绝无效或不匹配的 `Content-Range`；只有 HTTP `416` 明确证实请求偏移已到达或超出文件末尾，才视为正常读完。远端音频在尚未收到字节时若格式探测失败，会重试一次。
 - 远端歌词使用有上限的顺序读取，不依赖播放定位；同名 LRC 优先于内嵌歌词，切歌时取消上一首的歌词读取任务。
 
 [版本说明与下载](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.5) · [v1.5.4 阿里云盘上传与播放修复](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.4) · [v1.5.3 下载复制修复](https://github.com/xiaoxiaojiaxing/MaterialFiles/releases/tag/v1.5.3)

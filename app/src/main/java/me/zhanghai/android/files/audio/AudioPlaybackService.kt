@@ -23,6 +23,9 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.UnrecognizedInputFormatException
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
@@ -58,6 +61,7 @@ class AudioPlaybackService : MediaSessionService() {
             .setDataSourceFactory {
                 RoutingAudioDataSource(localDataSourceFactory, this)
             }
+            .setLoadErrorHandlingPolicy(RemoteAudioLoadErrorPolicy())
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMsForStreaming(15_000, 45_000, 1_000, 3_000)
             .setPrioritizeTimeOverSizeThresholdsForStreaming(false)
@@ -136,6 +140,20 @@ class AudioPlaybackService : MediaSessionService() {
             } else {
                 player.stop()
             }
+        }
+    }
+
+    private class RemoteAudioLoadErrorPolicy : DefaultLoadErrorHandlingPolicy() {
+        override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
+            val info = loadErrorInfo.loadEventInfo
+            if (info.dataSpec.uri.isRemoteAudioPlaybackUri &&
+                loadErrorInfo.exception is UnrecognizedInputFormatException) {
+                // A remote response can be incomplete on open. Retry format detection only
+                // before any bytes were supplied, once, on the loader thread; never retry local
+                // files or repeatedly reopen a response containing unsupported audio data.
+                if (info.bytesLoaded == 0L && loadErrorInfo.errorCount == 1) return 500L
+            }
+            return super.getRetryDelayMsFor(loadErrorInfo)
         }
     }
 

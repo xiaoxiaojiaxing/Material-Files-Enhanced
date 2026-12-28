@@ -20,6 +20,44 @@ import java.util.concurrent.TimeUnit
 
 class WebDavRedirectInterceptorTest {
     @Test
+    fun onlyConfirmedUnsatisfiedRangesCountAsEof() {
+        MockWebServer().use { server ->
+            server.start()
+            val client = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).build()
+            val resource = at.bitfire.dav4jvm.DavResource(client, server.url("/test"))
+            server.enqueue(MockResponse.Builder().code(416).addHeader("Content-Range", "bytes */4").build())
+            assertNull(resource.getRangeCompat("*/*", 4, 4, null))
+            server.enqueue(MockResponse.Builder().code(416).body("upstream open failed").build())
+            org.junit.Assert.assertThrows(at.bitfire.dav4jvm.exception.HttpException::class.java) {
+                resource.getRangeCompat("*/*", 0, 4, null)
+            }
+            server.enqueue(MockResponse.Builder().code(416).addHeader("Content-Range", "bytes */4").build())
+            org.junit.Assert.assertThrows(at.bitfire.dav4jvm.exception.HttpException::class.java) {
+                resource.getRangeCompat("*/*", 0, 4, null)
+            }
+        }
+    }
+
+    @Test
+    fun rejectsMismatchedRangeBeforePassingBytesToReaders() {
+        MockWebServer().use { server ->
+            server.start()
+            val client = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).build()
+            val resource = at.bitfire.dav4jvm.DavResource(client, server.url("/test"))
+            server.enqueue(MockResponse.Builder().code(206).addHeader("Content-Range", "bytes 1-3/4").body("est").build())
+            org.junit.Assert.assertThrows(IOException::class.java) {
+                resource.getRangeCompat("*/*", 0, 4, null)
+            }
+            server.enqueue(MockResponse.Builder().code(206).addHeader("Content-Range", "bytes 0-3/4").body("es").build())
+            org.junit.Assert.assertThrows(IOException::class.java) {
+                resource.getRangeCompat("*/*", 0, 4, null)
+            }
+            server.enqueue(MockResponse.Builder().code(206).addHeader("Content-Range", "bytes 2-3/4").body("st").build())
+            assertEquals("st", resource.getRangeCompat("*/*", 2, 4, null)?.bufferedReader()?.use { it.readText() })
+        }
+    }
+
+    @Test
     fun embeddedOpenListKeepsMetadataLocalAndFollowsOnlyDownloadRedirects() {
         MockWebServer().use { local ->
             MockWebServer().use { download ->

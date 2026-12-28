@@ -85,6 +85,8 @@ Java NIO2 SPI：每种后端实现 `FileSystemProvider/FileSystem/Path/Directory
 
 `RoutingAudioDataSource` 将本机交给原 Media3 数据源。远端通过 `RemoteAudioDataSource` 读取：WebDAV（包括 OpenList）、FTP、SFTP、SMB 使用各自可定位的只读通道，其余内容提供器继续用 Android 内容 URI。只读 WebDAV 不发用于探测写能力的 `OPTIONS`，写通道仍保留该请求。新增窗口每个打开源最多 256 KiB、惰性分配、无磁盘缓存；Media3 另有按音频轨道计算的采样缓冲及网络加载重试。拖动、切歌、清空队列和服务释放时，由 Media3 关闭不再使用的数据源、回收读取窗口和底层通道，并尽力取消在途读取。
 
+WebDAV 通道检查 `206 Content-Range` 的偏移和长度，只有 `416` 提供 `bytes */N` 且请求偏移不小于 `N` 时才视为 EOF。播放器对内部远端 URI 的零字节 `UnrecognizedInputFormatException` 额外等待 500 ms 重试一次，其他错误沿用 Media3 策略。
+
 歌词读取不占用播放通道：已知网络协议采用独立的顺序流；本机与其他内容提供器沿用 `ContentResolver`。`AudioPlayerActivity` 先读同名 LRC（最多 256 Ki 字符），再由 `EmbeddedLyrics` 读取音频头（最多 256 KiB）；切歌或关闭播放器界面会取消旧歌词任务，并拒绝显示过期结果。
 
 ---
